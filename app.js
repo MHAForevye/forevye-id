@@ -35,6 +35,7 @@
       <div class="id-demo-av">${icon("profile")}</div><div class="id-demo-name">#FOREVYE2026</div><div class="id-demo-line"></div><div class="id-demo-line s"></div></div>
     <h2>Tek hesap, tüm FOREVYE uygulamaları.</h2><p>Bankacılık, iklim kontrolü ve geçiş kartı tek kimlikle açılır. Parolan hiçbir uygulamaya gönderilmez.</p>
     <div class="aside-apps">${["sanal-banka", "mikro-klima", "nexus-pass"].map((id) => `<span class="app-icon">${appArt({ id, name: id })}</span>`).join("")}</div></div></aside>`;
+  window.FID_ART = appArt;
   const LOGO = `<span class="logo" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M10 7.5h12.5M10 7.5v17M10 15.5h9" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><circle cx="23" cy="23" r="2.1" fill="currentColor"/></svg></span>`;
   let user = null;
   const ctx = {};
