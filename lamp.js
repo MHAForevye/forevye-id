@@ -61,6 +61,9 @@
       <path d="M82 620 Q132 637 182 620" fill="none" stroke="#b49a6b" stroke-opacity=".38" stroke-width="1.5"/>
     </svg>`;
   document.body.appendChild(stage);
+  function updateVisibility() { stage.hidden = location.hash.indexOf("/uygulamalar") === -1; document.body.classList.toggle("apps-board-active", !stage.hidden); }
+  updateVisibility();
+  window.addEventListener("hashchange", updateVisibility);
 
   const svg = stage.querySelector("svg");
   const head = stage.querySelector("#lampHead");

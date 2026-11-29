@@ -150,8 +150,8 @@ details summary{cursor:pointer}
 
 
 /* ---- Sürekli sıcak ışıklı, sürüklenebilir masa lambası ---- */
-body::after{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(ellipse 360px 430px at 91% 78%,rgba(241,181,78,.075),transparent 72%)}
-.lamp-stage{position:fixed;right:clamp(0px,1.2vw,18px);bottom:-18px;width:clamp(150px,17vw,252px);height:min(88vh,650px);z-index:3;pointer-events:none;user-select:none;opacity:.96;filter:drop-shadow(0 14px 22px rgba(0,0,0,.35))}
+body::after{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(ellipse 360px 430px at 91% 78%,rgba(241,181,78,.075),transparent 72%);opacity:0;transition:opacity .35s ease}body.apps-board-active::after{opacity:1}
+.lamp-stage[hidden]{display:none!important}.lamp-stage{position:fixed;right:clamp(0px,1.2vw,18px);bottom:-18px;width:clamp(150px,17vw,252px);height:min(88vh,650px);z-index:3;pointer-events:none;user-select:none;opacity:.96;filter:drop-shadow(0 14px 22px rgba(0,0,0,.35))}
 .lamp-stage::before{content:"";position:absolute;left:-72%;right:-38%;top:15%;bottom:4%;background:radial-gradient(ellipse at 70% 42%,rgba(251,194,91,.14),rgba(245,181,77,.045) 35%,transparent 72%);pointer-events:none}
 .lamp{position:relative;display:block;width:100%;height:100%;overflow:visible}
 .lamp-beam-layer{transform-box:view-box;transform-origin:174px 226px;pointer-events:none}
@@ -232,3 +232,7 @@ body::after{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;back
 .burst b{position:absolute;left:-10px;top:-10px;width:20px;height:20px;border-radius:50%;border:2px solid rgba(243,207,146,.8);animation:ring .55s ease-out forwards}
 @keyframes spark{0%{transform:translate(0,0) scale(var(--s));opacity:1}100%{transform:translate(var(--x),var(--y)) scale(0);opacity:0}}
 @keyframes ring{to{transform:scale(4.5);opacity:0;border-width:.5px}}
+
+/* FOREVYE ID mini durum rozeti: marka yanında, ekranı kaplayan alt kapsül yerine */
+.shell .side .brand-name::after{content:"ID  ●";display:inline-flex;align-items:center;margin-left:.5rem;padding:.16rem .42rem;border:1px solid rgba(69,205,133,.28);border-radius:999px;background:rgba(31,132,80,.12);color:#62d99a;font-size:.62rem;font-weight:650;letter-spacing:.04em;vertical-align:middle}
+.lamp-stage{transition:opacity .25s ease}
