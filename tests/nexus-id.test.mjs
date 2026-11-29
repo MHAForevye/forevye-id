@@ -1,0 +1,362 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createHmac, createHash, randomBytes } from 'node:crypto';
+
+let DatabaseSync = null;
+try { ({ DatabaseSync } = await import('node:sqlite')); } catch (e) {}
+const skip = DatabaseSync ? false : 'node:sqlite yok (Node 22.5+ gerekir)';
+
+function makeEnv() {
+  const db = new DatabaseSync(':memory:');
+  db.exec(readFileSync('schema.sql', 'utf8'));
+  const D1 = {
+    prepare(sql) {
+      let args = [];
+      const st = {
+        bind(...a) { args = a; return st; },
+        async first() { return db.prepare(sql).get(...args) ?? null; },
+        async all() { return { results: db.prepare(sql).all(...args) }; },
+        async run() { const r = db.prepare(sql).run(...args); return { meta: { changes: Number(r.changes) } }; }
+      };
+      return st;
+    },
+    async batch(sts) { const out = []; for (const s of sts) out.push(await s.run()); return out; }
+  };
+  return { DB: D1, ADMIN_TOKEN: 'x'.repeat(24), NEXUS_SECRET: 'n'.repeat(32), __mail: [], MARKET_ORIGIN: 'https://pass.example', ID_ORIGIN: 'https://id.example', db };
+}
+async function setup() {
+  const mod = await import('../worker/index.js'), env = makeEnv();
+  let n = 0;
+  const raw = (method, path, body, headers = {}) => mod.default.fetch(new Request('https://t' + path, { method, headers: { 'content-type': 'application/json', 'CF-Connecting-IP': '9.9.9.' + (headers.__ip || 1), ...headers }, body: body === undefined ? undefined : (typeof body === 'string' ? body : JSON.stringify(body)) }), env);
+  const call = async (path, body = {}, headers = {}, method = 'POST') => { const r = await raw(method, path, method === 'GET' ? undefined : body, headers); return { s: r.status, j: await r.json().catch(() => null) }; };
+  const user = async (bal = 30) => {
+    const a = await call('/api/init', {}, { __ip: ++n });
+    const h = { Authorization: 'Bearer ' + a.j.id + '.' + a.j.token };
+    if (bal > 30) await call('/api/admin/add', { to: a.j.id, n: bal - 30 }, { 'X-MK-Admin': 'x'.repeat(24) });
+    return { id: a.j.id, h };
+  };
+  return { env, call, raw, user };
+}
+
+/* ===== Nexus Pass ===== */
+test('npass: ürün listesi, yetersiz bakiye, başarılı alım, aynı anahtar tekrar, zaten aktif', { skip }, async () => {
+  const { call, user } = await setup(); const u = await user(1000);
+  const pl = await call('/api/npass/products'); assert.equal(pl.s, 200); assert.ok(pl.j.products.length >= 4); assert.ok(!pl.j.products.some(p => p.status === 'off'));
+  assert.equal((await call('/api/npass/me')).s, 401);
+  const poor = await user(30);
+  const no = await call('/api/npass/purchase', { pid: 'p2', idem: 'idem-poor-0001' }, poor.h);
+  assert.equal(no.j.ok, false); assert.equal(no.j.code, 'insufficient'); assert.equal(no.j.missing, 870);
+  assert.equal((await call('/api/npass/me', {}, poor.h)).j.balance, 30, 'bakiye değişmedi');
+  const ok = await call('/api/npass/purchase', { pid: 'p2', idem: 'idem-good-0001', price: 1 }, u.h);   // istemci fiyatı yok sayılır
+  assert.equal(ok.j.ok, true); assert.equal(ok.j.purchase.price, 900); assert.equal(ok.j.entitlement.status, 'active');
+  const me = await call('/api/npass/me', {}, u.h); assert.equal(me.j.balance, 100); assert.equal(me.j.entitlements.length, 1); assert.equal(me.j.entitlements[0].product.id, 'p2');
+  const rep = await call('/api/npass/purchase', { pid: 'p2', idem: 'idem-good-0001' }, u.h);
+  assert.equal(rep.j.repeat, true); assert.equal((await call('/api/npass/me', {}, u.h)).j.balance, 100, 'çift tahsilat yok');
+  const act = await call('/api/npass/purchase', { pid: 'p2', idem: 'idem-good-0002' }, u.h); assert.equal(act.j.code, 'already_active');
+  assert.equal((await call('/api/npass/purchase', { pid: 'p5', idem: 'idem-good-0003' }, u.h)).j.code, 'unavailable');
+  const h = await call('/api/npass/purchases', { page: 0 }, u.h); assert.equal(h.j.items[0].status, 'failed'); assert.ok(h.j.items.some(x => x.status === 'success'));
+});
+
+/* ===== Nexus bankası: hediye kartı ===== */
+const sign = (secret, ts, raw) => createHmac('sha256', secret).update(ts + '.' + raw).digest('hex');
+test('ext hediye kartı: imza zorunlu; kart bozdurulur; aynı kullanıcı tekrarı aynı sonucu verir; başkası kullanamaz', { skip }, async () => {
+  const { env, call, raw, user } = await setup(); const a = await user(500);
+  const c = (await call('/api/card/create', { n: 200, tpl: 1 }, a.h)).j.card;
+  const code = c.no + ' ' + c.cvv + ' ' + c.ex;
+  const ext = async (obj, o = {}) => { const body = JSON.stringify(obj), ts = String(o.ts || Date.now()); const r = await raw('POST', '/api/ext/giftcard/redeem', body, { 'x-nx-timestamp': ts, 'x-nx-signature': o.sig || sign(env.NEXUS_SECRET, ts, body) }); return { s: r.status, j: await r.json() }; };
+  assert.equal((await raw('GET', '/api/ext/giftcard/health')).status, 200);
+  assert.equal((await ext({ user_id: 'nx_user_1', code }, { sig: 'a'.repeat(64) })).s, 401, 'yanlış imza');
+  assert.equal((await ext({ user_id: 'nx_user_1', code }, { ts: Date.now() - 3600e3 })).s, 401, 'eski zaman damgası');
+  assert.equal((await ext({ user_id: 'nx_user_1', code: c.no + ' 000 ' + c.ex })).j.error, 'invalid');
+  const r1 = await ext({ user_id: 'nx_user_1', code }); assert.equal(r1.s, 200); assert.equal(r1.j.amount, 200); assert.equal(r1.j.reference, 'mkgc:' + c.no);
+  const r2 = await ext({ user_id: 'nx_user_1', code }); assert.equal(r2.s, 200); assert.equal(r2.j.reference, r1.j.reference);
+  const r3 = await ext({ user_id: 'nx_user_2', code }); assert.equal(r3.s, 400); assert.equal(r3.j.error, 'used');
+  const b = await user(30); assert.equal((await call('/api/card/redeem', { no: c.no, cvv: c.cvv, ex: c.ex }, b.h)).s, 400, 'Mikro-Klima tarafında da kullanılmış');
+});
+test('ext hediye kartı: NEXUS_SECRET yoksa kapalıdır', { skip }, async () => {
+  const { env, raw } = await setup(); delete env.NEXUS_SECRET;
+  assert.equal((await raw('POST', '/api/ext/giftcard/redeem', '{}', { 'x-nx-timestamp': String(Date.now()), 'x-nx-signature': 'a' })).status, 503);
+});
+
+/* ===== FOREVYE ID ===== */
+function b32dec(s) { const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; let bits = ''; for (const ch of s) bits += A.indexOf(ch).toString(2).padStart(5, '0'); const o = []; for (let i = 0; i + 8 <= bits.length; i += 8) o.push(parseInt(bits.slice(i, i + 8), 2)); return Buffer.from(o); }
+const totp = secret => { const m = Buffer.alloc(8); m.writeUInt32BE(Math.floor(Date.now() / 30000), 4); const h = createHmac('sha1', b32dec(secret)).update(m).digest(), o = h[19] & 15; return String(((h.readUInt32BE(o) & 0x7fffffff) % 1000000)).padStart(6, '0'); };
+const lastCode = env => /(\d{6})/.exec(env.__mail[env.__mail.length - 1].text)[1];
+
+test('id: kayıt → e-posta kodu → giriş → profil, kullanıcı adı kuralları', { skip }, async () => {
+  const { env, call } = await setup();
+  assert.equal((await call('/identity/register', { email: 'a@b.co', password: 'kısa' })).j.code, 'VALIDATION');
+  const r = await call('/identity/register', { email: 'A@B.co', password: 'Parola12345' }); assert.equal(r.s, 200); assert.equal(r.j.verificationRequired, true);
+  assert.equal((await call('/identity/register', { email: 'a@b.co', password: 'Parola12345' })).j.code, 'EMAIL_TAKEN');
+  assert.equal((await call('/identity/login', { email: 'a@b.co', password: 'Parola12345' })).j.code, 'EMAIL_NOT_VERIFIED');
+  assert.equal((await call('/identity/email/verify', { email: 'a@b.co', code: '000000' })).j.code, 'CODE_INVALID');
+  assert.equal((await call('/identity/email/verify', { email: 'a@b.co', code: lastCode(env) })).s, 200);
+  assert.equal((await call('/identity/login', { email: 'a@b.co', password: 'yanlis12345' })).j.code, 'BAD_CREDENTIALS');
+  const l = await call('/identity/login', { email: 'a@b.co', password: 'Parola12345' }); assert.ok(l.j.accessToken && l.j.refreshToken);
+  const H = { Authorization: 'Bearer ' + l.j.accessToken };
+  const p = await call('/identity/profile', undefined, H, 'GET'); assert.equal(p.s, 200); assert.equal(p.j.email, 'a@b.co'); assert.equal(p.j.username, null);
+  assert.equal((await call('/identity/profile', undefined, {}, 'GET')).s, 401);
+  assert.equal((await call('/identity/username', { username: 'kucuk' }, H, 'PATCH')).j.code, 'VALIDATION');
+  const u1 = await call('/identity/username', { username: '#ABCD1234' }, H, 'PATCH'); assert.equal(u1.j.username, '#ABCD1234'); assert.equal(u1.j.usernameChangesLeftInWindow, 2);
+  assert.equal((await call('/identity/username', { username: '#ABCD1235' }, H, 'PATCH')).s, 200);
+  assert.equal((await call('/identity/username', { username: '#ABCD1236' }, H, 'PATCH')).s, 200);
+  const u4 = await call('/identity/username', { username: '#ABCD1237' }, H, 'PATCH'); assert.equal(u4.s, 429); assert.equal(u4.j.code, 'COOLDOWN');
+  const apps = await call('/identity/apps', undefined, H, 'GET'); assert.ok(apps.j.some(a => a.id === 'nexus-pass' && a.connected));
+  assert.equal((await call('/identity/apps/nexus-pass', { displayName: 'Ali' }, H, 'PATCH')).s, 200);
+  assert.equal((await call('/identity/apps/nexus-pass', {}, H, 'DELETE')).s, 200);
+  assert.equal((await call('/identity/apps', undefined, H, 'GET')).j.find(a => a.id === 'nexus-pass').connected, false);
+  assert.ok((await call('/identity/security-events', undefined, H, 'GET')).j.length >= 3);
+});
+test('id: yenileme jetonu, oturumlar, çıkış, parola sıfırlama tüm oturumları kapatır', { skip }, async () => {
+  const { env, call } = await setup();
+  await call('/identity/register', { email: 'c@d.co', password: 'Parola12345' }); await call('/identity/email/verify', { email: 'c@d.co', code: lastCode(env) });
+  const l = await call('/identity/login', { email: 'c@d.co', password: 'Parola12345' }), H = { Authorization: 'Bearer ' + l.j.accessToken };
+  const rf = await call('/identity/token/refresh', { refreshToken: l.j.refreshToken }); assert.ok(rf.j.accessToken && rf.j.accessToken !== l.j.accessToken);
+  assert.equal((await call('/identity/profile', undefined, H, 'GET')).s, 401, 'eski erişim jetonu geçersiz');
+  assert.equal((await call('/identity/token/refresh', { refreshToken: l.j.refreshToken })).s, 401, 'eski yenileme jetonu geçersiz');
+  const H2 = { Authorization: 'Bearer ' + rf.j.accessToken };
+  const ss = await call('/identity/sessions', undefined, H2, 'GET'); assert.equal(ss.j.length, 1); assert.equal(ss.j[0].current, true);
+  await call('/identity/password/forgot', { email: 'c@d.co' });
+  assert.equal((await call('/identity/password/reset', { email: 'c@d.co', code: lastCode(env), password: 'YeniParola99' })).s, 200);
+  assert.equal((await call('/identity/profile', undefined, H2, 'GET')).s, 401, 'sıfırlama oturumları kapattı');
+  assert.equal((await call('/identity/login', { email: 'c@d.co', password: 'YeniParola99' })).s, 200);
+  assert.equal((await call('/identity/password/forgot', { email: 'yok@yok.co' })).s, 200, 'hesap var/yok sızmaz');
+});
+test('id: TOTP 2FA kurulum ve iki adımlı giriş; fotoğraf yükleme/24 saat kuralı; hesap silme', { skip }, async () => {
+  const { env, call, raw } = await setup();
+  await call('/identity/register', { email: 'e@f.co', password: 'Parola12345' }); await call('/identity/email/verify', { email: 'e@f.co', code: lastCode(env) });
+  const l = await call('/identity/login', { email: 'e@f.co', password: 'Parola12345' }), H = { Authorization: 'Bearer ' + l.j.accessToken };
+  assert.equal((await call('/identity/2fa/enable', { method: 'totp', password: 'yanlis' }, H)).s, 401);
+  const st = await call('/identity/2fa/enable', { method: 'totp', password: 'Parola12345' }, H); assert.match(st.j.uri, /^otpauth:\/\/totp\//);
+  assert.equal((await call('/identity/2fa/enable', { code: '123456' }, H)).j.code, 'CODE_INVALID');
+  assert.equal((await call('/identity/2fa/enable', { code: totp(st.j.secret) }, H)).j.twoFactor.method, 'totp');
+  const c1 = await call('/identity/login', { email: 'e@f.co', password: 'Parola12345' }); assert.equal(c1.j.twoFactorRequired, true); assert.ok(!c1.j.accessToken);
+  assert.equal((await call('/identity/login', { email: 'e@f.co', challengeId: c1.j.challengeId, code: '000000' })).j.code, 'CODE_INVALID');
+  const c2 = await call('/identity/login', { email: 'e@f.co', challengeId: c1.j.challengeId, code: totp(st.j.secret) }); assert.ok(c2.j.accessToken);
+  // fotoğraf: 1x1 PNG
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  const up = async (bytes, name) => { const fd = new FormData(); fd.append('photo', new Blob([bytes]), name); return env_fetch('POST', '/identity/profile/photo', fd, H); };
+  const mod = await import('../worker/index.js');
+  const env_fetch = async (m, p, body, h) => { const r = await mod.default.fetch(new Request('https://t' + p, { method: m, headers: { 'CF-Connecting-IP': '1.1.1.1', ...h }, body }), env); return { s: r.status, r }; };
+  assert.equal((await up(Buffer.from('GIF89a-not-allowed'), 'x.gif')).s, 400, 'imza kontrolü');
+  const ok = await up(png, 'profil.webp'); assert.equal(ok.s, 200); const pj = await ok.r.json(); assert.match(pj.photo, /\/identity\/photo\/usr_/);
+  assert.equal((await up(png, 'profil.png')).s, 429, '24 saat kuralı');
+  const img = await raw('GET', pj.photo.replace('https://t', '')); assert.equal(img.status, 200); assert.equal(img.headers.get('content-type'), 'image/png');
+  assert.equal((await call('/identity/account', { password: 'yanlis' }, H, 'DELETE')).s, 401);
+  assert.equal((await call('/identity/account', { password: 'Parola12345' }, H, 'DELETE')).s, 200);
+  assert.equal((await call('/identity/login', { email: 'e@f.co', password: 'Parola12345' })).j.code, 'BAD_CREDENTIALS');
+});
+test('id: CORS yalnızca ID_ORIGIN/MARKET_ORIGIN adreslerine; e-posta servisi yoksa kayıt kapalı', { skip }, async () => {
+  const { env, raw } = await setup();
+  const ok = await raw('OPTIONS', '/identity/login', undefined, { Origin: 'https://id.example' }); assert.equal(ok.status, 204); assert.equal(ok.headers.get('access-control-allow-origin'), 'https://id.example');
+  assert.equal((await raw('OPTIONS', '/identity/login', undefined, { Origin: 'https://kotu.example' })).status, 403);
+  delete env.__mail;
+  const r = await raw('POST', '/identity/register', { email: 'z@z.co', password: 'Parola12345' }); assert.equal(r.status, 503); assert.equal((await r.json()).code, 'MAIL_UNAVAILABLE');
+});
+
+
+/* ===== FOREVYE ID -> Nexus Pass otomatik üyelik ve isteğe bağlı paylaşım ===== */
+async function passAppSession(env, call, email = 'pass-id@example.com') {
+  await call('/identity/register', { email, password: 'PassIdParola123' });
+  await call('/identity/email/verify', { email, code: lastCode(env) });
+  const login = await call('/identity/login', { email, password: 'PassIdParola123' });
+  assert.ok(login.j.accessToken, 'FOREVYE ID oturumu açıldı');
+  const H = { Authorization: 'Bearer ' + login.j.accessToken };
+  const verifier = randomBytes(32).toString('base64url');
+  const challenge = createHash('sha256').update(verifier).digest('base64url');
+  const redirect = 'https://mhaforevye.github.io/nexus-pass/';
+  const auth = await call('/identity/authorize', {
+    app: 'nexus-pass', redirect, state: 'pass-state-123456', challenge
+  }, H);
+  assert.equal(auth.s, 200, JSON.stringify(auth.j));
+  const code = new URL(auth.j.redirect).searchParams.get('code');
+  const exchange = await call('/identity/token/exchange', {
+    code, verifier, app: 'nexus-pass', redirect, tokens: true
+  });
+  assert.equal(exchange.s, 200, JSON.stringify(exchange.j));
+  return { uid: login.j.user?.userId || (await call('/identity/profile', {}, H, 'GET')).j.userId,
+    H: { Authorization: 'Bearer ' + exchange.j.accessToken }, email };
+}
+
+test('Nexus Pass ID: satın alma üyeliği doğrudan ID hesabına tanımlar; paylaşım kodu yalnızca istenince üretilir', { skip }, async () => {
+  const { env, call } = await setup();
+  const id = await passAppSession(env, call);
+  const sync = await call('/api/npass/id/sync', {}, id.H);
+  assert.equal(sync.s, 200, JSON.stringify(sync.j));
+  const link = env.db.prepare('SELECT site_id FROM np_links WHERE uid=?').get(id.uid);
+  assert.ok(link?.site_id, 'ID kullanıcısı için sunucu tarafında kristal cüzdanı açıldı');
+  env.db.prepare('UPDATE users SET bal=1000 WHERE id=?').run(link.site_id);
+
+  const catalog = await call('/api/npass/id/subscriptions/catalog', {}, id.H);
+  const product = catalog.j.products.find(x => x.id === 'mantar-pro');
+  assert.ok(product);
+  const buy = await call('/api/npass/id/subscriptions/purchase', {
+    product_id: product.id, periods: 1, idem: 'id-pass-buy-123456789'
+  }, id.H);
+  assert.equal(buy.s, 201, JSON.stringify(buy.j));
+  const owned = await call('/api/npass/id/subscriptions/state', {}, id.H);
+  const sub = owned.j.subscriptions.find(x => x.product_id === product.id && x.active);
+  assert.ok(sub, 'üyelik ID hesabında aktif');
+  assert.equal(env.db.prepare('SELECT COUNT(*) AS n FROM passes WHERE uid=?').get(link.site_id).n, 0,
+    'satın alma anında paylaşım kodu zorunlu üretilmedi');
+
+  const share = await call('/api/npass/id/subscriptions/share-code', { product_id: product.id }, id.H);
+  assert.equal(share.s, 200, JSON.stringify(share.j));
+  assert.match(share.j.code, /^[A-Z2-9]{13}$/);
+  assert.equal(share.j.maxDevices, 2);
+  const same = await call('/api/npass/id/subscriptions/share-code', { product_id: product.id }, id.H);
+  assert.equal(same.j.code, share.j.code, 'aynı üyelik için kod tekrar üretmek yerine aynı kodu verir');
+
+  const redeem = async (device) => call('/api/mantarpano/redeem', {
+    code: share.j.code, app: 'mantarpano', device, v: 1
+  });
+  const first = await redeem('id-device-0001');
+  assert.equal(first.s, 200);
+  const second = await redeem('id-device-0002');
+  assert.equal(second.s, 200);
+  const third = await redeem('id-device-0003');
+  assert.equal(third.s, 409, 'üçüncü cihaz mevcut 2 cihaz sınırını aşamaz');
+});
+
+test('Nexus Pass ID: eski satın alınmış Mantar kodu ID üyeliğine taşınır ve aynı kod paylaşılabilir kalır', { skip }, async () => {
+  const { env, call } = await setup();
+  const old = await call('/api/init');
+  await call('/api/admin/add', { to: old.j.id, n: 1000 }, { 'X-MK-Admin': 'x'.repeat(24) });
+  const bought = await call('/api/pass/buy', { tier: 'pro' }, { Authorization: 'Bearer ' + old.j.id + '.' + old.j.token });
+  assert.equal(bought.s, 200);
+  const oldCode = bought.j.pass.c;
+
+  const id = await passAppSession(env, call, 'legacy-pass-id@example.com');
+  const sync = await call('/api/npass/id/sync', { hesap: old.j.id + '.' + old.j.token }, id.H);
+  assert.equal(sync.s, 200, JSON.stringify(sync.j));
+  const subs = await call('/api/npass/id/subscriptions/state', {}, id.H);
+  const sub = subs.j.subscriptions.find(x => x.product_id === 'mantar-pro' && x.active);
+  assert.ok(sub, 'eski kod satın alımı yeni üyelik kaydına taşındı');
+  const share = await call('/api/npass/id/subscriptions/share-code', { product_id: 'mantar-pro' }, id.H);
+  assert.equal(share.s, 200);
+  assert.equal(share.j.code, oldCode, 'eski satın alım kodu korunur, yenisi gereksiz üretilmez');
+});
+
+
+test('Nexus Pass kristal aktarımı: banka yanıtı kaybolursa aynı referansla yeniden dener, iki tarafta çift bakiye oluşturmaz', { skip }, async () => {
+  const { env, call } = await setup();
+  const id = await passAppSession(env, call, 'crystal-transfer-id@example.com');
+  const sync = await call('/api/npass/id/sync', {}, id.H);
+  assert.equal(sync.s, 200);
+  const link = env.db.prepare('SELECT site_id FROM np_links WHERE uid=?').get(id.uid);
+  env.db.prepare('UPDATE users SET bal=500 WHERE id=?').run(link.site_id);
+  env.NEXUS_BANK_API_URL = 'https://bank.test';
+  env.NEXUS_SECRET = 'shared-mikro-bank-secret-for-test';
+
+  const nativeFetch = globalThis.fetch;
+  const deposits = new Map();
+  let depositCalls = 0, loseFirstResponse = true;
+  globalThis.fetch = async (input, init = {}) => {
+    const url = String(input);
+    const raw = String(init.body || '{}');
+    const ts = init.headers['x-nx-timestamp'];
+    const sig = init.headers['x-nx-signature'];
+    assert.equal(sig, createHmac('sha256', env.NEXUS_SECRET).update(ts + '.' + raw).digest('hex'), 'bankaya giden istek HMAC ile imzalı');
+    const body = JSON.parse(raw);
+    if (url.endsWith('/api/ext/crystal/deposit')) {
+      depositCalls++;
+      if (!deposits.has(body.ref)) deposits.set(body.ref, body.qty);
+      if (loseFirstResponse) { loseFirstResponse = false; throw new Error('simulated response timeout after bank commit'); }
+      const qty = [...deposits.values()].reduce((a, b) => a + b, 0);
+      return new Response(JSON.stringify({ ok: true, credited: false, replayed: true, balanceQty: qty, crystals: qty / 10000 }), { status: 200 });
+    }
+    if (url.endsWith('/api/ext/crystal/account')) {
+      const qty = [...deposits.values()].reduce((a, b) => a + b, 0);
+      return new Response(JSON.stringify({ ok: true, linked: true, qty, crystals: qty / 10000 }), { status: 200 });
+    }
+    throw new Error('unexpected bank URL ' + url);
+  };
+  try {
+    const idem = 'transfer-retry-123456789';
+    const first = await call('/api/npass/id/crystal/transfer', { crystals: 12, idem }, id.H);
+    assert.equal(first.s, 503);
+    assert.equal(first.j.pending, true, JSON.stringify(first.j));
+    assert.equal(deposits.size, 1);
+    assert.equal([...deposits.values()][0], 120000);
+
+    const retry = await call('/api/npass/id/crystal/transfer', { crystals: 12, idem }, id.H);
+    assert.equal(retry.s, 200, JSON.stringify(retry.j));
+    assert.equal(retry.j.transferred, 12);
+    assert.equal(retry.j.bank.crystals, 12);
+    assert.equal(depositCalls, 2, 'ikinci istek aynı referansı bankaya yeniden gönderdi');
+    assert.equal(deposits.size, 1, 'banka tarafında bir adet yatırma kaydı kaldı');
+    assert.equal(env.db.prepare('SELECT bal FROM users WHERE id=?').get(link.site_id).bal, 488,
+      'Mikro-Klima cüzdanından yalnızca bir kez düşüldü');
+
+    const finalRetry = await call('/api/npass/id/crystal/transfer', { crystals: 12, idem }, id.H);
+    assert.equal(finalRetry.s, 200);
+    assert.equal(finalRetry.j.repeated, true);
+    assert.equal(depositCalls, 2, 'tamamlanmış transfer artık yeniden yatırılmaz');
+  } finally { globalThis.fetch = nativeFetch; }
+});
+
+/* ===== FOREVYE ID -> Nexus Bank -> Nexus Pass signed bridge ===== */
+test('Nexus Pass ID bridge: app oturumundan doğrulanmış ID kimliği imzalı bankaya taşınır; istemci user/fiyat belirleyemez', { skip }, async () => {
+  const { env, call } = await setup();
+  const id = await passAppSession(env, call, 'bridge-pass@example.com');
+  env.NEXUS_BANK_API_URL = 'https://bank.test';
+  const realFetch = globalThis.fetch;
+  const seen = [];
+  try {
+    globalThis.fetch = async (input, init = {}) => {
+      const url = String(input);
+      const headers = new Headers(init.headers || {});
+      const raw = String(init.body || '');
+      const ts = headers.get('x-nx-timestamp') || '';
+      const signature = headers.get('x-nx-signature') || '';
+      seen.push({ url, headers, raw, ts, signature, body: JSON.parse(raw || '{}') });
+      return new Response(JSON.stringify({ ok: false, code: 'insufficient', message: 'FN yetersiz' }), {
+        status: 200, headers: { 'content-type': 'application/json' }
+      });
+    };
+    const denied = await call('/api/npass/id/pass/state', {}, {});
+    assert.equal(denied.s, 401, 'ID uygulama oturumu olmadan banka köprüsü kapalı');
+
+    const result = await call('/api/npass/id/pass/purchase', {
+      pid: 'weather-premium-30', idem: 'id-bridge-idem-123456',
+      id_user_id: 'usr_attacker000000', email: 'attacker@example.com', email_verified: false,
+      user_id: 'victim-bank-user', price: 1, duration_sec: 999999999
+    }, id.H);
+    assert.equal(result.s, 200);
+    assert.equal(result.j.ok, false);
+    assert.equal(result.j.code, 'insufficient', 'iş sonucu HTTP 200 ile korunur');
+    assert.equal(seen.length, 1);
+    const req = seen[0];
+    assert.equal(req.url, 'https://bank.test/api/ext/pass/purchase');
+    assert.equal(req.body.id_user_id, id.uid, 'kimlik istek gövdesinden değil doğrulanmış ID oturumundan gelir');
+    assert.equal(req.body.email, id.email);
+    assert.equal(req.body.email_verified, true);
+    assert.equal(req.body.pid, 'weather-premium-30');
+    assert.equal(req.body.idem, 'id-bridge-idem-123456');
+    assert.equal('user_id' in req.body, false);
+    assert.equal('price' in req.body, false);
+    assert.equal('duration_sec' in req.body, false);
+    const expected = sign(env.NEXUS_SECRET, req.ts, req.raw);
+    assert.equal(req.signature, expected, 'x-nx-signature ham JSON + zaman damgasına göre HMAC-SHA256');
+    assert.ok(Math.abs(Date.now() - Number(req.ts)) < 60_000, 'zaman damgası güncel');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('Nexus Pass ID bridge: doğrulaması kaldırılmış ID kullanıcısı banka işlemine geçemez', { skip }, async () => {
+  const { env, call } = await setup();
+  const id = await passAppSession(env, call, 'unverified-bridge@example.com');
+  // Geçerli uygulama oturumu varken e-posta doğrulama durumunun kaldırılması,
+  // bankaya istek yapılmadan önce tekrar denetlenmelidir.
+  env.db.prepare('UPDATE id_users SET verified=0 WHERE id=?').run(id.uid);
+  env.NEXUS_BANK_API_URL = 'https://bank.test';
+  const realFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => { throw new Error('bank fetch must not be reached'); };
+    const response = await call('/api/npass/id/pass/state', {}, id.H);
+    assert.equal(response.s, 403);
+    assert.equal(response.j.code, 'id_email_unverified');
+  } finally { globalThis.fetch = realFetch; }
+});
