@@ -105,6 +105,9 @@ details summary{cursor:pointer}
 .app-head{display:flex;gap:.8rem;align-items:center}
 .app-icon{width:48px;height:48px;border-radius:12px;background:linear-gradient(160deg,#2d2e35,#1f2025);box-shadow:0 0 0 1px var(--line2) inset;display:grid;place-items:center;color:var(--acc-lt);font-weight:700;font-size:1.15rem;overflow:hidden;flex:none}
 .app-icon img{width:100%;height:100%;object-fit:cover}
+.app-icon-link{color:inherit;text-decoration:none;cursor:pointer;transition:transform .16s ease,box-shadow .16s ease}
+.app-icon-link:hover{transform:translateY(-2px);box-shadow:0 0 0 1px var(--acc) inset,0 8px 18px -10px rgba(224,168,90,.65)}
+.app-icon-link:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
 .app-title{min-width:0}.app-title h2{margin:0 0 .25rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .app-desc{margin:0;font-size:.9rem}
 .app-scopes summary{font-size:.86rem;color:var(--mut);list-style:none;display:flex;align-items:center;gap:.35rem}

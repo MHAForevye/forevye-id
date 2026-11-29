@@ -313,9 +313,13 @@
   function appCard(a) {
     const art = appArt(a);
     const icon = a.iconUrl ? `<img alt="" src="${esc(a.iconUrl)}" loading="lazy" onerror="this.outerHTML=this.nextElementSibling.innerHTML"><template>${art}</template>` : art;
-    const open = a.connected && a.appUrl && a.status !== "suspended" && /^https:\/\//.test(a.appUrl) ? `<a class="btn sm pri" href="${esc(a.appUrl)}" rel="noopener">Aç</a>` : "";
-    const connect = !a.connected && a.status !== "suspended" ? (C.MOCK ? `<button class="btn sm" data-cn="${esc(a.id)}">Bağla (demo)</button>` : a.appUrl && /^https:\/\//.test(a.appUrl) ? `<a class="btn sm" href="${esc(a.appUrl)}" rel="noopener">İzinleri gör</a>` : "") : "";
-    return `<article class="app-card"><div class="app-head"><div class="app-icon">${icon}</div><div class="app-title"><h2>${esc(a.name)}</h2>${statusBadge(a)}</div></div>
+    const launchUrl = a.appUrl && a.status !== "suspended" && /^https:\/\//i.test(a.appUrl) ? a.appUrl : "";
+    const iconControl = launchUrl
+      ? `<a class="app-icon app-icon-link" href="${esc(launchUrl)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(a.name)} uygulamasını aç" title="${esc(a.name)} uygulamasını aç">${icon}</a>`
+      : `<div class="app-icon">${icon}</div>`;
+    const open = launchUrl ? `<a class="btn sm pri" href="${esc(launchUrl)}" target="_blank" rel="noopener noreferrer">Uygulamayı aç</a>` : "";
+    const connect = !a.connected && a.status !== "suspended" && C.MOCK ? `<button class="btn sm" data-cn="${esc(a.id)}">Bağla (demo)</button>` : "";
+    return `<article class="app-card"><div class="app-head">${iconControl}<div class="app-title"><h2>${esc(a.name)}</h2>${statusBadge(a)}</div></div>
       <p class="mut app-desc">${esc(a.description || "Açıklama eklenmemiş.")}</p>
       <details class="app-scopes"><summary>İzinler (${a.scopes.length})</summary><ul>${a.scopes.map((s) => `<li>${esc(scopeText(s))}</li>`).join("")}</ul></details>
       ${a.connected ? `<form data-nf="${esc(a.id)}" class="row"><input type="text" name="n" maxlength="32" aria-label="${esc(a.name)} için görünen ad" placeholder="Bu uygulamaya özel görünen ad" value="${esc(a.displayName)}" style="flex:1;min-width:160px"><button class="btn sm">Kaydet</button></form>` : ""}

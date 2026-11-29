@@ -15,13 +15,6 @@
     { id: "nexus-pass", name: "Nexus Pass", description: "Dijital geçiş ve üyelik kartları.", category: "finans", scopes: ["openid", "profile:read", "balance:read"] },
     { id: "mikro-klima", name: "Mikro-Klima", description: "Ortam sıcaklığı ve nem kontrol merkezi.", category: "iot", scopes: ["openid", "profile:read"] },
     { id: "print", name: "FOREVYE PRINT", description: "Baskı siparişleri ve takibi.", category: "uretkenlik", scopes: ["openid", "profile:read", "orders:read"] },
-    { id: "mikro-qr", name: "MikroQR", description: "QR kodlarını tasarla ve görsellere yerleştir.", category: "uretkenlik", scopes: ["openid", "profile:read"] },
-    { id: "nexus-gorsel", name: "Nexus Görsel", description: "Görselleri sıkıştır, boyutlandır ve temizle.", category: "uretkenlik", scopes: ["openid", "profile:read"] },
-    { id: "mikro-simulasyon", name: "Mikro Simülasyon", description: "Etkileşimli fizik ve sistem simülasyonları.", category: "egitim", scopes: ["openid", "profile:read"] },
-    { id: "cevaplar-kitabi", name: "Cevaplar Kitabı", description: "Rastgele cevaplar ve görsel kartlar.", category: "eglence", scopes: ["openid", "profile:read"] },
-    { id: "mikro-forge", name: "Mikro Forge", description: "Kod ve proje üretim çalışma alanı.", category: "uretkenlik", scopes: ["openid", "profile:read"] },
-    { id: "mikro-fraktal", name: "Mikro Fraktal", description: "Etkileşimli fraktal çizim ve keşif aracı.", category: "uretkenlik", scopes: ["openid", "profile:read"] },
-    { id: "mikro-test", name: "Mikro Test", description: "Cihaz ve tarayıcı tanılama aracı.", category: "araclar", scopes: ["openid", "profile:read"] },
     { id: "retro-camera", name: "RETRO CAMERA", description: "Retro filtreli kamera uygulaması.", category: "medya", scopes: ["openid", "profile:read", "profile_photo:read"] },
     { id: "mantar-pano", name: "Mantar Pano", description: "Notlar ve hatırlatıcılar için dijital pano.", category: "uretkenlik", scopes: ["openid", "profile:read"] }
   ];
@@ -37,10 +30,14 @@
   const scopeText = (s) => (s && typeof s === "object" && (s.label || s.description)) || SCOPE_LABEL[scopeId(s)] || scopeId(s);
   /* Sunucu/mock farklı şekil dönebilir; arayüz tek biçim görür. */
   function normApp(a) {
+    const id = a.id || a.appId || a.app_id;
+    const configuredUrl = C.APP_URLS && C.APP_URLS[id];
     return {
-      id: a.id || a.appId || a.app_id, name: a.name || a.id || "Uygulama", description: a.description || a.shortDescription || a.short_description || "",
+      id, name: a.name || id || "Uygulama", description: a.description || a.shortDescription || a.short_description || "",
       category: a.category || "diger", iconUrl: a.iconUrl || a.icon_url || null, coverUrl: a.coverImageUrl || a.cover_image_url || null,
-      appUrl: a.appUrl || a.app_url || null, status: a.status || "published", scopes: (a.scopes || a.allowedScopes || []).slice(),
+      // Worker henüz appUrl döndürmüyor; ID sitesi config.js içindeki güvenli HTTPS adresleriyle tamamlar.
+      // Sunucudan açıkça appUrl gelirse, merkezi kayıt her zaman önceliklidir.
+      appUrl: a.appUrl || a.app_url || configuredUrl || null, status: a.status || "published", scopes: (a.scopes || a.allowedScopes || []).slice(),
       connected: !!a.connected, needsConsent: !!(a.needsConsent || a.needs_consent), displayName: a.displayName || ""
     };
   }

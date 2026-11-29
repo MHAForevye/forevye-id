@@ -5,7 +5,7 @@ import vm from 'node:vm';
 
 const apiSource = fs.readFileSync(new URL('../api.js', import.meta.url), 'utf8');
 
-function makeApi(fetchImpl) {
+function makeApi(fetchImpl, appUrls = {}) {
   const store = new Map([['fid_tokens', JSON.stringify({ accessToken: 'test-access', refreshToken: null })]]);
   const localStorage = {
     getItem: (key) => store.has(key) ? store.get(key) : null,
@@ -19,6 +19,7 @@ function makeApi(fetchImpl) {
       API_BASE: 'https://mikroklimakontrolmerkezi.forevye.workers.dev',
       API_TIMEOUT_MS: 2000,
       PASSWORD_MIN_LENGTH: 10,
+      APP_URLS: appUrls,
     },
     location: { origin: 'https://mhaforevye.github.io' },
     dispatchEvent() {},
@@ -132,4 +133,37 @@ test('FOREVYE ID canlı sayfası lambayı ve kimlik sunucusu bağlantı durumunu
   assert.match(lamp, /ArrowLeft/);
   assert.match(html + app + css, /Bağlantıyı sına|data-server-check|connection-status/);
   assert.doesNotMatch(lamp, /Işığı kapat|lampSwitch|lbLevel/);
+});
+
+
+test('Worker appUrl döndürmese bile FOREVYE ID config.js adresleri karta taşır', async () => {
+  const appUrls = {
+    'mantar-pano': 'https://frovyes.github.io/mantarpano/',
+    'mikro-qr': 'https://mhaforevye.github.io/MikroQR/',
+  };
+  const apiRows = [...workerApps, { id: 'mikro-qr', name: 'MikroQR', scopes: ['kimlik'], connected: false }];
+  const api = makeApi(async () => response(200, apiRows), appUrls);
+  const result = await api.apps({ page: 1, pageSize: 12 });
+  assert.equal(result.items.find((a) => a.id === 'mantar-pano').appUrl, appUrls['mantar-pano']);
+  assert.equal(result.items.find((a) => a.id === 'mikro-qr').appUrl, appUrls['mikro-qr']);
+  assert.equal(result.items.find((a) => a.id === 'retro-camera').appUrl, null);
+});
+
+test('uygulama görseli güvenli HTTPS açılış bağlantısı olur ve yeni sekme kullanır', async () => {
+  const app = fs.readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  assert.match(app, /class="app-icon app-icon-link"/);
+  assert.match(app, /target="_blank" rel="noopener noreferrer"/);
+  assert.match(app, /Uygulamayı aç/);
+  assert.ok(app.includes("test(a.appUrl)"));
+  assert.ok(app.includes('a.status !== "suspended"'));
+});
+
+
+test('yayındaki tüm FOREVYE uygulama kimlikleri için HTTPS açılış adresi tanımlıdır', () => {
+  const configSource = fs.readFileSync(new URL('../config.js', import.meta.url), 'utf8');
+  const configWindow = {};
+  vm.runInNewContext(configSource, { window: configWindow }, { filename: 'config.js' });
+  const urls = configWindow.FOREVYE_CONFIG.APP_URLS;
+  const ids = ['sanal-banka', 'nexus-pass', 'mikro-klima', 'print', 'retro-camera', 'mantar-pano', 'zamanlayici', 'mikro-qr', 'nexus-gorsel', 'mikro-simulasyon', 'cevaplar-kitabi', 'mikro-forge', 'mikro-fraktal', 'mikro-test'];
+  for (const id of ids) assert.match(urls[id], /^https:\/\//, `${id} için HTTPS adresi eksik`);
 });

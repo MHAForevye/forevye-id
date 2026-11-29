@@ -15,6 +15,25 @@ window.FOREVYE_CONFIG = {
   API_BASE: "https://mikroklimakontrolmerkezi.forevye.workers.dev",   // Kimlik API Worker adresi; HTTPS, sonunda "/" olmamalı
   API_TIMEOUT_MS: 12000,                 // İstek başına üst sınır; takılı kalan istekler arayüzü kilitlemez
   GOOGLE_CLIENT_ID: "",                   // Google ile giriş için (MOCK:false iken)
+  // Uygulama kartı/görseli tıklanınca açılacak GitHub Pages adresleri.
+  // Sunucu appUrl döndürürse sunucu adresi önceliklidir; dönmezse aşağıdaki adresler kullanılır.
+  // GitHub Pages başka hesaptaysa yalnızca ilgili URL'nin alan adını değiştirin.
+  APP_URLS: {
+    "sanal-banka": "https://forevye-nexus.forevyenexus.workers.dev/",
+    "nexus-pass": "https://mhaforevye.github.io/nexus-pass/",
+    "mikro-klima": "https://mhaforevye.github.io/MikroKlimaKontrolMerkezi/",
+    "print": "https://mhaforevye.github.io/mikro_baski/",
+    "retro-camera": "https://mhaforevye.github.io/retro-camera/",
+    "mantar-pano": "https://frovyes.github.io/mantarpano/",
+    "zamanlayici": "https://mhaforevye.github.io/zamanlayici/",
+    "mikro-qr": "https://mhaforevye.github.io/MikroQR/",
+    "nexus-gorsel": "https://mhaforevye.github.io/nexus-gorsel/",
+    "mikro-simulasyon": "https://mhaforevye.github.io/mikro_simulasyon/",
+    "cevaplar-kitabi": "https://mhaforevye.github.io/cevaplar-kitabi/",
+    "mikro-forge": "https://mhaforevye.github.io/mikro_forge/",
+    "mikro-fraktal": "https://mhaforevye.github.io/mikro_fraktal/",
+    "mikro-test": "https://mhaforevye.github.io/mikro_test/"
+  },
   PASSWORD_MIN_LENGTH: 10,                // şartnamede belirtilmedi; öneri değeri
   PHOTO_MAX_BYTES: 1900000,               // şartname 2 MB; sunucu (D1 satır sınırı) 1,9 MB'a kadar kabul eder. İstemci fotoğrafı zaten küçültüp kırpar
   PHOTO_COOLDOWN_HOURS: 24,               // şartname: 24 saatte bir
