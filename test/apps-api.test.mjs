@@ -46,7 +46,7 @@ function response(status, data) {
 const workerApps = [
   { id: 'sanal-banka', name: 'Sanal Banka', scopes: ['kimlik', 'bakiye'], connected: true, displayName: 'Ana kartım' },
   { id: 'nexus-pass', name: 'Nexus Pass', scopes: ['kimlik', 'bakiye'], connected: false, displayName: '' },
-  { id: 'mikro-klima', name: 'Mikro-Klima', scopes: ['kimlik'], connected: true, displayName: '' },
+  { id: 'mikro-klima', name: 'Mikro-Klima', scopes: ['kimlik', 'bakiye'], connected: true, displayName: '' },
   { id: 'print', name: 'FOREVYE PRINT', scopes: ['kimlik', 'siparis'], connected: false, displayName: '' },
   { id: 'retro-camera', name: 'RETRO CAMERA', scopes: ['kimlik', 'fotograf'], connected: false, displayName: '' },
   { id: 'mantar-pano', name: 'Mantar Pano', scopes: ['kimlik'], connected: false, displayName: '' },

@@ -13,7 +13,7 @@
   const DEMO_CATALOG = [
     { id: "sanal-banka", name: "Sanal Banka", description: "Sanal hesap, bakiye ve işlem geçmişi.", category: "finans", scopes: ["openid", "profile:read", "balance:read"] },
     { id: "nexus-pass", name: "Nexus Pass", description: "Dijital geçiş ve üyelik kartları.", category: "finans", scopes: ["openid", "profile:read", "balance:read"] },
-    { id: "mikro-klima", name: "Mikro-Klima", description: "Ortam sıcaklığı ve nem kontrol merkezi.", category: "iot", scopes: ["openid", "profile:read"] },
+    { id: "mikro-klima", name: "Mikro-Klima", description: "Ortam sıcaklığı ve nem kontrol merkezi.", category: "iot", scopes: ["openid", "profile:read", "balance:read"] },
     { id: "print", name: "FOREVYE PRINT", description: "Baskı siparişleri ve takibi.", category: "uretkenlik", scopes: ["openid", "profile:read", "orders:read"] },
     { id: "retro-camera", name: "RETRO CAMERA", description: "Retro filtreli kamera uygulaması.", category: "medya", scopes: ["openid", "profile:read", "profile_photo:read"] },
     { id: "mantar-pano", name: "Mantar Pano", description: "Notlar ve hatırlatıcılar için dijital pano.", category: "uretkenlik", scopes: ["openid", "profile:read"] }
