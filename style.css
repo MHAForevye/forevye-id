@@ -165,3 +165,46 @@ body::after{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;back
 @media(max-width:900px){.lamp-stage{width:clamp(128px,19vw,174px);height:min(55vh,430px);right:-8px;bottom:-20px;opacity:.74}}
 @media(max-width:560px){.lamp-stage{width:116px;height:340px;right:-16px;bottom:-24px;opacity:.55}.lamp-stage::before{opacity:.75}}
 @media(prefers-reduced-motion:reduce){.lamp-stage,.lamp-head{transition:none!important}}
+
+/* ---- Sürüm 2: kimlik kartı, giriş tanıtım paneli, uygulama görselleri ---- */
+.app-icon svg{width:100%;height:100%;display:block}
+.app-icon:has(svg){box-shadow:0 0 0 1px rgba(255,255,255,.12) inset,0 8px 18px -10px rgba(0,0,0,.8)}
+.app-icon template{display:none}
+
+/* Giriş: masaüstünde iki sütun */
+.auth{gap:clamp(2rem,6vw,6rem)}
+.auth-aside{display:none}
+@media(min-width:980px){
+ .auth{grid-template-columns:minmax(0,440px) 420px;justify-content:center}
+ .auth-aside{display:block;color:var(--mut)}
+ .auth-aside h2{font-size:2rem;line-height:1.15;color:var(--txt);margin:2.2rem 0 .6rem;letter-spacing:-.03em;max-width:15ch}
+ .auth-aside p{max-width:42ch;margin:0}
+}
+.aside-apps{display:flex;gap:.7rem;margin-top:1.6rem}
+.aside-apps .app-icon{width:52px;height:52px;border-radius:14px}
+.id-demo{position:relative;width:340px;aspect-ratio:1.586;border-radius:20px;padding:1.2rem 1.3rem;overflow:hidden;color:#f6efe2;background:radial-gradient(130% 120% at 100% 0%,#5a4220 0%,#2a2219 45%,#17171b 100%);box-shadow:0 0 0 1px rgba(255,255,255,.1) inset,0 40px 80px -30px rgba(0,0,0,.9),0 20px 50px -30px rgba(224,168,90,.45);transform:rotate(-4deg)}
+.id-demo::after,.idcard::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-radial-gradient(circle at 115% -20%,transparent 0 13px,rgba(255,255,255,.035) 13px 14px)}
+.id-demo-top{display:flex;align-items:center;gap:.6rem;font-weight:600;font-size:.9rem}
+.id-demo-top .logo{width:28px;height:28px;border-radius:8px}.id-demo-top .logo svg{width:17px;height:17px}
+.chip{width:34px;margin-left:auto;fill:#d9b26a;stroke:#9a7a3d;stroke-width:1}
+.id-demo-av{position:absolute;left:1.3rem;bottom:1.2rem;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.08);box-shadow:0 0 0 1px rgba(255,255,255,.15) inset}
+.id-demo-av .ico{width:34px;height:34px}
+.id-demo-name{position:absolute;left:6.4rem;bottom:2.75rem;font-weight:650;letter-spacing:.02em}
+.id-demo-line{position:absolute;left:6.4rem;bottom:1.9rem;height:7px;width:46%;border-radius:4px;background:rgba(255,255,255,.14)}
+.id-demo-line.s{bottom:1.3rem;width:28%}
+
+/* Profil: dijital kimlik kartı */
+.idcard{position:relative;overflow:hidden;border-radius:22px;padding:1.4rem 1.5rem;margin:1rem 0 1.25rem;max-width:620px;background:radial-gradient(120% 140% at 100% 0%,#4d391d 0%,#26201a 42%,#18181c 100%);box-shadow:0 0 0 1px rgba(255,255,255,.09) inset,0 30px 60px -32px rgba(0,0,0,.9),0 16px 40px -28px rgba(224,168,90,.5)}
+.idcard>*{position:relative;z-index:1}
+.idcard-top{display:flex;align-items:center;gap:.65rem}
+.idcard-top .logo{width:30px;height:30px;border-radius:9px}.idcard-top .logo svg{width:18px;height:18px}
+.idcard-brand{font-weight:650;letter-spacing:-.01em}.idcard-top .badge{margin-left:auto}
+.idcard-body{display:flex;align-items:center;gap:1.1rem;margin:1.5rem 0 1.4rem}
+.idcard-body .avatar{width:76px;height:76px;box-shadow:0 0 0 1px rgba(255,255,255,.18),0 0 0 4px rgba(0,0,0,.25)}
+.idcard-main{min-width:0}
+.idcard-name{font-size:clamp(1.2rem,1rem + 1.2vw,1.6rem);font-weight:700;letter-spacing:.01em;overflow-wrap:anywhere}
+.idcard-mail{color:#cfc6b6;font-size:.92rem;overflow-wrap:anywhere}
+.idcard-foot{display:flex;align-items:flex-end;justify-content:space-between;gap:1rem;padding-top:1rem;border-top:1px solid rgba(255,255,255,.1)}
+.idcard-k{font-size:.74rem;color:#bdb29f;margin-bottom:.15rem}
+.idcard .btn{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.16);flex:none}
+@media(max-width:520px){.idcard{padding:1.15rem;border-radius:18px}.idcard-top .badge{display:none}}

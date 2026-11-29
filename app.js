@@ -15,6 +15,26 @@
     alert: '<path d="M12 4 3.5 19h17L12 4Z"/><path d="M12 10v4M12 16.75v.01"/>'
   };
   const icon = (n, cls) => `<svg class="ico${cls ? " " + cls : ""}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[n]}</svg>`;
+  const initial = (n) => esc(String(n || "?").trim().charAt(0).toUpperCase());
+  /* Uygulama görselleri: bilinen uygulamalar için özel simge, diğerleri için kimliğe göre üretilen degrade karo */
+  const APP_ART = {
+    "sanal-banka": ["#3b6fd8", "#1a2f6b", '<path d="M5 10h14L12 5.5 5 10Z"/><path d="M7 10.5v6M10.3 10.5v6M13.7 10.5v6M17 10.5v6M5 18.75h14"/>'],
+    "mikro-klima": ["#2fae93", "#145448", '<path d="M10 14.2V6a2 2 0 1 1 4 0v8.2a3.6 3.6 0 1 1-4 0Z"/><path d="M12 9.5v6"/>'],
+    "nexus-pass": ["#9a6ae0", "#3e2470", '<path d="M5 8.5a1.5 1.5 0 0 1 1.5-1.5h11A1.5 1.5 0 0 1 19 8.5v1.75a1.75 1.75 0 0 0 0 3.5v1.75a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 15.5v-1.75a1.75 1.75 0 0 0 0-3.5V8.5Z"/><path d="M14 7.5v9" stroke-dasharray="1.5 2"/>']
+  };
+  const hue = (t) => { let h = 0; for (const ch of String(t)) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; };
+  function appArt(a) {
+    const k = APP_ART[a.id], h = hue(a.id || a.name);
+    const c1 = k ? k[0] : `hsl(${h} 55% 52%)`, c2 = k ? k[1] : `hsl(${(h + 28) % 360} 60% 24%)`;
+    const glyph = k ? `<g fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" transform="translate(6 6) scale(1.5)">${k[2]}</g>`
+      : `<text x="24" y="31" text-anchor="middle" font-size="20" font-weight="700" fill="#fff" font-family="-apple-system,system-ui,sans-serif">${initial(a.name)}</text>`;
+    return `<svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="g${esc(a.id)}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><rect width="48" height="48" fill="url(#g${esc(a.id)})"/><path d="M0 0h48v22C32 28 16 18 0 26Z" fill="#fff" opacity=".09"/>${glyph}</svg>`;
+  }
+  const authAside = () => `<aside class="auth-aside" aria-hidden="true"><div class="aside-in">
+    <div class="id-demo"><div class="id-demo-top">${LOGO}<span>FOREVYE ID</span><svg class="chip" viewBox="0 0 34 26"><rect x=".5" y=".5" width="33" height="25" rx="5"/><path d="M11 .5v25M23 .5v25M.5 9h10.5M23 9h10.5M.5 17h10.5M23 17h10.5"/></svg></div>
+      <div class="id-demo-av">${icon("profile")}</div><div class="id-demo-name">#FOREVYE2026</div><div class="id-demo-line"></div><div class="id-demo-line s"></div></div>
+    <h2>Tek hesap, tüm FOREVYE uygulamaları.</h2><p>Bankacılık, iklim kontrolü ve geçiş kartı tek kimlikle açılır. Parolan hiçbir uygulamaya gönderilmez.</p>
+    <div class="aside-apps">${["sanal-banka", "mikro-klima", "nexus-pass"].map((id) => `<span class="app-icon">${appArt({ id, name: id })}</span>`).join("")}</div></div></aside>`;
   const LOGO = `<span class="logo" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M10 7.5h12.5M10 7.5v17M10 15.5h9" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><circle cx="23" cy="23" r="2.1" fill="currentColor"/></svg></span>`;
   let user = null;
   const ctx = {};
@@ -81,7 +101,7 @@
       finally { if (b && document.contains(b)) b.disabled = false; mailCheck(); }
     });
   }
-  const authShell = (inner) => `<div class="auth"><div class="card"><div class="brand" style="margin-bottom:1.1rem">${LOGO}<span class="brand-name">FOREVYE <b>ID</b></span></div>${inner}${!C.MOCK && serverState.state === "offline" ? `<p class="hint">Giriş, kayıt ve doğrulama işlemleri için kimlik sunucusu bağlantısı gereklidir. Üstteki bağlantı durumundan tekrar deneyebilirsiniz.</p>` : ""}</div></div>`;
+  const authShell = (inner) => `<div class="auth">${authAside()}<div class="card"><div class="brand" style="margin-bottom:1.1rem">${LOGO}<span class="brand-name">FOREVYE <b>ID</b></span></div>${inner}${!C.MOCK && serverState.state === "offline" ? `<p class="hint">Giriş, kayıt ve doğrulama işlemleri için kimlik sunucusu bağlantısı gereklidir. Üstteki bağlantı durumundan tekrar deneyebilirsiniz.</p>` : ""}</div></div>`;
   const pwHint = `<div class="hint">En az ${C.PASSWORD_MIN_LENGTH} karakter, harf ve rakam içermeli.</div>`;
 
   /* ---------------- Kimlik ekranları ---------------- */
@@ -176,8 +196,9 @@
     const photoLocked = u.photoNextChangeAt && u.photoNextChangeAt > Date.now();
     const nx = u.usernameNextChangeAt && u.usernameNextChangeAt > Date.now() ? u.usernameNextChangeAt : null;
     layout("/profil", `<h1>Profil</h1>
-      <div class="card wide"><div class="row" style="gap:1.2rem">${avatar(u)}<div><div class="mut sm">Merkezi User ID</div><div class="mono">${esc(u.userId)}</div>
-        <div class="mut sm" style="margin-top:.4rem">E-posta</div><div>${esc(u.email)} <span class="badge ok">doğrulandı</span></div></div></div></div>
+      <section class="idcard" aria-label="Dijital kimlik kartı"><div class="idcard-top">${LOGO}<span class="idcard-brand">FOREVYE ID</span><span class="badge ok">Doğrulanmış hesap</span></div>
+        <div class="idcard-body">${avatar(u)}<div class="idcard-main"><div class="idcard-name">${u.username ? esc(u.username) : "Kullanıcı adı seçilmedi"}</div><div class="idcard-mail">${esc(u.email)}</div></div></div>
+        <div class="idcard-foot"><div><div class="idcard-k">Merkezi User ID</div><div class="mono">${esc(u.userId)}</div></div><button type="button" class="btn sm" id="cpid">Kopyala</button></div></section>
 
       <div class="card wide"><h2>Kullanıcı adı</h2>
         <p class="mut sm">Yalnızca hesap kimliğidir; kullanıcılar birbirini bulamaz/arayamaz. '#' ile başlar, ardından 8–29 karakter: yalnızca İngilizce BÜYÜK harf ve rakam. Küçük harfler otomatik büyütülmez.</p>
@@ -194,6 +215,7 @@
         <div class="err" id="perr"></div><div id="crop"></div></div>`);
     bindForm("#uf", async (d) => { const r = await api.setUsername({ username: d.username.trim() }); user = r; toast("Kullanıcı adı kaydedildi."); vProfile(); });
     const pd = $("#pd"); if (pd) pd.onclick = async () => { if (!confirm("Fotoğraf kaldırılsın mı? Varsayılan FOREVYE simgesi gösterilir.")) return; await api.deletePhoto(); toast("Fotoğraf kaldırıldı."); vProfile(); };
+    const cp = $("#cpid"); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(u.userId); toast("User ID kopyalandı."); } catch (_) { toast("Kopyalanamadı; ID'yi seçip elle kopyalayın."); } };
     const pf = $("#pf"); if (pf) pf.onchange = () => pf.files[0] && startCrop(pf.files[0]);
   }
 
@@ -285,11 +307,11 @@
 
   /* ---------------- Uygulamalar (Registry kataloğundan dinamik) ---------------- */
   const appsQ = { q: "", category: "", page: 1, pageSize: 12 };
-  const initial = (n) => esc(String(n || "?").trim().charAt(0).toUpperCase());
   const statusBadge = (a) => a.status === "suspended" ? '<span class="badge warn">askıda</span>'
     : a.connected ? (a.needsConsent ? '<span class="badge warn">yeni izin gerekiyor</span>' : '<span class="badge ok">bağlı</span>') : '<span class="badge">bağlı değil</span>';
   function appCard(a) {
-    const icon = a.iconUrl ? `<img alt="" src="${esc(a.iconUrl)}" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:'${initial(a.name)}'}))">` : initial(a.name);
+    const art = appArt(a);
+    const icon = a.iconUrl ? `<img alt="" src="${esc(a.iconUrl)}" loading="lazy" onerror="this.outerHTML=this.nextElementSibling.innerHTML"><template>${art}</template>` : art;
     const open = a.connected && a.appUrl && a.status !== "suspended" && /^https:\/\//.test(a.appUrl) ? `<a class="btn sm pri" href="${esc(a.appUrl)}" rel="noopener">Aç</a>` : "";
     const connect = !a.connected && a.status !== "suspended" ? (C.MOCK ? `<button class="btn sm" data-cn="${esc(a.id)}">Bağla (demo)</button>` : a.appUrl && /^https:\/\//.test(a.appUrl) ? `<a class="btn sm" href="${esc(a.appUrl)}" rel="noopener">İzinleri gör</a>` : "") : "";
     return `<article class="app-card"><div class="app-head"><div class="app-icon">${icon}</div><div class="app-title"><h2>${esc(a.name)}</h2>${statusBadge(a)}</div></div>
