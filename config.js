@@ -19,20 +19,27 @@ window.FOREVYE_CONFIG = {
   // Sunucu appUrl döndürürse sunucu adresi önceliklidir; dönmezse aşağıdaki adresler kullanılır.
   // GitHub Pages başka hesaptaysa yalnızca ilgili URL'nin alan adını değiştirin.
   APP_URLS: {
-    "sanal-banka": "https://forevye-nexus.forevyenexus.workers.dev/",
+    "sanal-banka": "https://mhaforevye.github.io/forevye_nexus_bank/",
     "nexus-pass": "https://mhaforevye.github.io/nexus-pass/",
     "mikro-klima": "https://mhaforevye.github.io/MikroKlimaKontrolMerkezi/",
-    "print": "https://mhaforevye.github.io/mikro_baski/",
-    "retro-camera": "https://frovyes.github.io/retro-camera/",
+    "print": "https://frovyes.github.io/mikro_baski/",
+    "retro-camera": "https://mhaforevye.github.io/retro-camera/",
     "mantar-pano": "https://frovyes.github.io/mantarpano/",
-    "zamanlayici": "https://frovyes.github.io/zamanlayici/",
+    "zamanlayici": "https://mhaforevye.github.io/zamanlayici/",
     "mikro-qr": "https://mhaforevye.github.io/MikroQR/",
-    "nexus-gorsel": "https://mhaforevye.github.io/nexus-gorsel/",
-    "mikro-simulasyon": "https://mhaforevye.github.io/mikro_simulasyon/",
-    "cevaplar-kitabi": "https://mhaforevye.github.io/cevaplar-kitabi/",
-    "mikro-forge": "https://mhaforevye.github.io/mikro_forge/",
-    "mikro-fraktal": "https://mhaforevye.github.io/mikro_fraktal/",
-    "mikro-test": "https://mhaforevye.github.io/mikro_test/"
+    "mikro-barkod": "https://frovyes.github.io/mikro_barkod/",
+    "mikro-element": "https://frovyes.github.io/mikro_element/",
+    "mikro-plan": "https://frovyes.github.io/mikro_plan/",
+    "nexus-market": "https://mhaforevye.github.io/nexus-market/",
+    "market": "https://mhaforevye.github.io/market/",
+    "mikro-dosya-merkezi": "https://mhaforevye.github.io/Mikro_Dosya_Merkezi/",
+    "mikro-fark": "https://mhaforevye.github.io/Mikro_Fark/",
+    "nexus-gorsel": "https://mhaforevye.github.io/nexus-gosel/",
+    "mikro-simulasyon": "https://frovyes.github.io/mikro_simulasyon/",
+    "cevaplar-kitabi": "https://frovyes.github.io/cevaplar-kitabi/",
+    "mikro-forge": "https://frovyes.github.io/mikro_forge/",
+    "mikro-fraktal": "https://frovyes.github.io/mikro_fraktal/",
+    "mikro-test": "https://frovyes.github.io/mikro_test/"
   },
   PASSWORD_MIN_LENGTH: 10,                // şartnamede belirtilmedi; öneri değeri
   PHOTO_MAX_BYTES: 1900000,               // şartname 2 MB; sunucu (D1 satır sınırı) 1,9 MB'a kadar kabul eder. İstemci fotoğrafı zaten küçültüp kırpar
