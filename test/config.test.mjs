@@ -14,3 +14,9 @@ test('config.js: üretim ayarı gerçek Identity Worker\'a işaret eder (MOCK ka
 test('worker/identity-cors.mjs yedek modül olarak işaretli (Mikro-Klima Worker\'ı CORS\'u kendi yönetir)', () => {
   assert.match(readFileSync(new URL('../worker/identity-cors.mjs', import.meta.url), 'utf8'), /YEDEK \/ ESKİ MODÜL/);
 });
+
+test('config.js: Retro Camera ve Zamanlayıcı Pass/Mikro-Klima yayın kökenleriyle eşleşir', () => {
+  const c = load();
+  assert.equal(c.APP_URLS['retro-camera'], 'https://frovyes.github.io/retro-camera/');
+  assert.equal(c.APP_URLS.zamanlayici, 'https://frovyes.github.io/zamanlayici/');
+});
