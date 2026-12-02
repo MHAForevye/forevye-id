@@ -31,6 +31,7 @@ window.FOREVYE_CONFIG = {
     "mikro-element": "https://frovyes.github.io/mikro_element/",
     "mikro-plan": "https://frovyes.github.io/mikro_plan/",
     "nexus-market": "https://mhaforevye.github.io/nexus-market/",
+    "asfalt-ruzgari": "https://frovyes.github.io/Asfalt-Ruzgari/",
     "market": "https://mhaforevye.github.io/market/",
     "mikro-dosya-merkezi": "https://mhaforevye.github.io/Mikro_Dosya_Merkezi/",
     "mikro-fark": "https://mhaforevye.github.io/Mikro_Fark/",

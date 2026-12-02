@@ -16,7 +16,9 @@
     { id: "mikro-klima", name: "Mikro-Klima", description: "Ortam sıcaklığı ve nem kontrol merkezi.", category: "iot", scopes: ["openid", "profile:read", "balance:read"] },
     { id: "print", name: "FOREVYE PRINT", description: "Baskı siparişleri ve takibi.", category: "uretkenlik", scopes: ["openid", "profile:read", "orders:read"] },
     { id: "retro-camera", name: "RETRO CAMERA", description: "Retro filtreli kamera uygulaması.", category: "medya", scopes: ["openid", "profile:read", "profile_photo:read"] },
-    { id: "mantar-pano", name: "Mantar Pano", description: "Notlar ve hatırlatıcılar için dijital pano.", category: "uretkenlik", scopes: ["openid", "profile:read"] }
+    { id: "mantar-pano", name: "Mantar Pano", description: "Notlar ve hatırlatıcılar için dijital pano.", category: "uretkenlik", scopes: ["openid", "profile:read"] },
+    { id: "nexus-market", name: "Nexus Market", description: "Nexus kart ve topluluk pazarı.", category: "finans", scopes: ["openid", "profile:read"] },
+    { id: "asfalt-ruzgari", name: "Asfalt Rüzgârı", description: "Tarayıcı tabanlı sürüş oyunu.", category: "eglence", scopes: ["openid", "profile:read"] }
   ];
   /* Protokol scope'ları makine odaklıdır; metinler yalnızca kullanıcıya gösterilen varsayılan etiketlerdir.
    * Sunucu scope'u kendi etiketiyle döndürürse o kullanılır. Eski Türkçe isimler geriye dönük uyumluluk içindir. */
