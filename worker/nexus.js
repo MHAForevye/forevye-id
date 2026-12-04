@@ -119,6 +119,25 @@ export function makeNexus(c) {
     return json(Object.assign(await state(env, u.id, extra), { identity: { userId: a.uid, linked: true } }));
   }
 
+  /* ===== Asfalt Rüzgârı: FN -> ALTIN (tek yönlü). Yeni uçlar; mevcutlara dokunulmaz. ===== */
+  async function idGame(env, a, b, kind) {
+    const identity = await idIdentity(env, a.uid, true);
+    if (!identity) return fail('Banka için FOREVYE ID e-posta doğrulaması gerekli.', 403, { code: 'id_email_unverified' });
+    if (kind === 'state') {
+      const r = await bankService(env, identity, '/api/ext/game/account');
+      if (!r.ok) return fail(r.error, r.status, { code: r.code || 'bank_unavailable' });
+      return json({ ok: true, fn: Number(r.data.fn || 0), rate: Number(r.data.rate || 1) });
+    }
+    const fnRaw = String(b && b.fn != null ? b.fn : '').trim(), idem = String((b && b.idem) || '');
+    if (!/^\d{1,5}$/.test(fnRaw) || +fnRaw < 1 || +fnRaw > 10000) return fail('Dönüştürülecek FN 1–10.000 arasında tam sayı olmalı.');
+    if (!/^[A-Za-z0-9_-]{12,80}$/.test(idem)) return fail('İşlem anahtarı geçersiz.');
+    // ref; kullanıcı + işlem anahtarı + miktardan türer: aynı anahtarla farklı miktar aynı referansı üretemez.
+    const ref = 'gld_' + (await sha256hex(a.uid + ':' + idem + ':' + fnRaw)).slice(0, 40);
+    const r = await bankService(env, identity, '/api/ext/game/convert', { fn: +fnRaw, ref });
+    if (!r.ok) return fail(r.error, r.status, { code: r.code || 'convert_failed' });
+    return json({ ok: true, gold: Number(r.data.gold || 0), fn: Number(r.data.fn || 0), fnBalance: Number(r.data.fnBalance || 0), ref, replayed: !!r.data.replayed });
+  }
+
   async function idCrystalState(env, a, b) {
     const identity = await idIdentity(env, a.uid, true);
     if (!identity) return fail('Banka kristalleri için FOREVYE ID e-posta doğrulaması gerekli.', 403, { code: 'id_email_unverified' });
@@ -386,6 +405,11 @@ export function makeNexus(c) {
   async function handle(path, req, env, b) {
     if (path === '/api/npass/products') return products();
     if (path === '/api/npass/product') return product(b);
+    if (path === '/api/npass/id/game/state' || path === '/api/npass/id/game/convert') {
+      const ga = await c.appAuth(env, req, 'asfalt-ruzgari');
+      if (!ga) return fail('FOREVYE ID oturumu geçersiz veya süresi dolmuş.', 401, { code: 'id_session_required' });
+      return idGame(env, ga, b, path.endsWith('/state') ? 'state' : 'convert');
+    }
     if (path.startsWith('/api/npass/id/')) {
       const a = await c.appAuth(env, req, 'nexus-pass');
       if (!a) return fail('FOREVYE ID oturumu geçersiz veya süresi dolmuş.', 401, { code: 'id_session_required' });
