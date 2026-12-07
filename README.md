@@ -27,6 +27,13 @@ Arayüzde kalıcı sunucu durumu, bağlantı sınama düğmesi veya teknik tanı
 
 Identity API Worker `API_BASE` adresinde çalışmalıdır (Mikro-Klima Worker'ı). İki GitHub hesabının origin'leri (`https://mhaforevye.github.io`, `https://frovyes.github.io`) Worker'ın **kendi kodunda sabittir** (`MikroKlimaKontrolMerkezi/worker/origins.js`); Cloudflare panelindeki `ID_ORIGIN` gibi değişkenler yalnızca ek adres içindir. `OPTIONS` istekleri, `GET, POST, PATCH, DELETE, OPTIONS` yöntemleri ve `Authorization, Content-Type` başlıkları desteklenir; CORS başlıkları hata yanıtlarında da bulunur. Ayrıntılar `MIKRO-KLIMA-WORKER-CORS-ENTEGRASYONU.md` ve `SUNUCU-BAGLANTI-KONTROLU.md` içindedir.
 
+## Asfalt Rüzgârı bağlantısı
+
+- Asfalt Rüzgârı Pages yayını `https://frovyes.github.io/Asfalt-Ruzgari/` adresindedir ve FOREVYE ID'de `asfalt-ruzgari` uygulama kimliğini kullanır.
+- ID giriş/jeton servisi değişmez: Asfalt'ın `CFG.fid.api` ve bu sitenin `API_BASE` değeri Mikro-Klima Worker'ını (`https://mikroklimakontrolmerkezi.forevye.workers.dev`) gösterir.
+- Asfalt'ın FN bakiyesi ve dönüşüm isteği önce Mikro-Klima Worker'ında uygulama jetonuyla doğrulanır; Nexus Banka'ya geçiş Mikro-Klima'dan HMAC imzalı sunucu isteğiyle yapılır. Asfalt tarayıcısına Nexus Worker adresi veya gizli anahtar verilmez.
+- Nexus Worker ayrı Cloudflare hesabında `https://forevye-nexus.forevyenexus.workers.dev` adresindedir; bu adres yalnızca Mikro-Klima'nın `NEXUS_BANK_API_URL` yapılandırmasında kullanılır.
+
 ## Nexus Banka bağlantısı
 
 Nexus Banka Worker'ı `ID_URL` ile bu GitHub Pages arayüzünü, `ID_API_URL` ile Identity API Worker'ını kullanır. Banka `sanal-banka` uygulama kimliği ve PKCE ile bir giriş isteği başlatır. Kullanıcı FOREVYE ID'de oturum açıp izin verdiğinde tek kullanımlık yetkilendirme kodu banka callback adresine döner; banka kodu sunucudan sunucuya `POST /identity/token/exchange` çağrısıyla doğrular. ID parolası bankaya gönderilmez.
