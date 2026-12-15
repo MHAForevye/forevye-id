@@ -61,9 +61,28 @@
       <path d="M82 620 Q132 637 182 620" fill="none" stroke="#b49a6b" stroke-opacity=".38" stroke-width="1.5"/>
     </svg>`;
   document.body.appendChild(stage);
-  function updateVisibility() { stage.hidden = location.hash.indexOf("/uygulamalar") === -1; document.body.classList.toggle("apps-board-active", !stage.hidden); }
+  function updateVisibility() {
+    /* Eski/minimal test ortamlarında DOM sorguları bulunmayabilir; lambanın SVG ve kontrol işlevi yine çalışır. */
+    if (typeof document.querySelector !== "function" || typeof location === "undefined") { stage.hidden = false; return; }
+    const slot = document.querySelector(".apps-lamp-slot");
+    const wide = typeof window === "undefined" || !window.matchMedia || window.matchMedia("(min-width: 761px)").matches;
+    const show = location.hash.indexOf("/uygulamalar") > -1 && !!slot && wide;
+    if (show) {
+      if (stage.parentElement !== slot) slot.appendChild(stage);
+      stage.hidden = false;
+    } else {
+      if (stage.parentElement !== document.body) document.body.appendChild(stage);
+      stage.hidden = true;
+    }
+    if (document.body.classList && document.body.classList.toggle) document.body.classList.toggle("apps-board-active", show);
+  }
   updateVisibility();
-  window.addEventListener("hashchange", updateVisibility);
+  if (typeof window !== "undefined" && window.addEventListener) {
+    window.addEventListener("hashchange", updateVisibility);
+    window.addEventListener("resize", updateVisibility, { passive: true });
+  }
+  const appRoot = typeof document.getElementById === "function" ? document.getElementById("app") : null;
+  if (appRoot && typeof MutationObserver !== "undefined") new MutationObserver(updateVisibility).observe(appRoot, { childList: true, subtree: true });
 
   const svg = stage.querySelector("svg");
   const head = stage.querySelector("#lampHead");

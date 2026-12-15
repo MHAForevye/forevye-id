@@ -9,11 +9,13 @@ FOREVYE ekosistemindeki uygulamalar için ortak kimlik hesabı arayüzüdür. Bu
 ## Sayfalar ve özellikler
 
 - E-posta/parola ile kayıt ve giriş, e-posta doğrulama ve parola sıfırlama
-- İki aşamalı doğrulama ve profil/güvenlik ayarları
+- İki aşamalı doğrulama, güvenlik durumu özeti, oturum yönetimi ve güvenlik olayları
 - Merkezi kullanıcı adı ve profil fotoğrafı
-- Bağlı uygulama listesi, izin kapsamları, görünen ad ve bağlantıyı kaldırma
+- Uygulama/izin merkezi: uygulama bağlantıları, izin kapsamları, gerçek kapak/ikon kullanımı, görünen ad ve erişimi kaldırma
+- Gizlilik merkezi: mevcut ID API verilerinin tarayıcıda JSON olarak dışa aktarılması ve bağlı uygulamaların özeti
+- FOREVYE ID Passport: aynı cihazda QR olmadan mevcut PKCE yönlendirmesi; başka ekranda QR gösterilip telefonla onaylanacak eşleştirmenin açıklamalı akışı
 - `sanal-banka` için PKCE tabanlı uygulama yetkilendirme ekranı (`/#/baglan`)
-- Sabit sıcak sarı ışıklı masa lambası: başlığı fareyle, dokunarak veya ok tuşlarıyla hareket ettirilebilir; açı tarayıcıda hatırlanır
+- Uygulamalar başlığında masaüstüne uyarlanmış masa lambası detayı; mobilde alanı daraltmaması için gizlenir
 
 Arayüzde kalıcı sunucu durumu, bağlantı sınama düğmesi veya teknik tanı kopyalama eylemi bulunmaz. Kullanıcıya yalnızca ilgili işlem başarısız olduğunda sade bir hata ve yeniden deneme olanağı sunulur.
 
@@ -41,3 +43,9 @@ Nexus Banka Worker'ı `ID_URL` ile bu GitHub Pages arayüzünü, `ID_API_URL` il
 ## Backend kapsamı ve doğrulama sınırı
 
 Bu repo statik ön yüzü, istemci API katmanını ve CORS entegrasyon notlarını içerir. Identity Worker'ın tam kimlik doğrulama kaynak kodu, D1 migration dosyaları ve Cloudflare dağıtım ayarları bu ZIP'te değildir. Bu nedenle yerel testler istemci sözleşmesini, yetkilendirme isteği üretimini ve banka callback'inin simüle edilmiş yanıtla bağlanmasını doğrular; canlı Identity Worker erişimini veya gerçek kullanıcıyla uçtan uca girişi tek başına kanıtlamaz. Canlı doğrulama için gerçek giriş/kayıt ve banka izin akışının yayımlanmış Worker üzerinde tamamlanması gerekir.
+
+## Güvenlik ve gizlilik ekranı sınırları
+
+Güvenlik merkezi ve gizlilik veri dışa aktarımı mevcut `/identity/profile`, `/identity/sessions`, `/identity/security-events` ve `/identity/apps` uçlarını kullanır. Veri dışa aktarımı yalnızca bu uçlardan arayüze dönen bilgileri içerir; uygulamaların kendi iç verilerini veya erişim jetonlarını içermez.
+
+Passport'un aynı cihaz akışı mevcut `/#/baglan` PKCE yetkilendirmesini kullanır; QR gösterip tarama gerektirmez. Farklı ekran eşleştirmesinde QR bilgisayar/diğer ekranda gösterilir ve telefonla taranır. Bu ikinci akış için Worker tarafında tek kullanımlık, kısa ömürlü challenge/onay uçları ve D1 durum kaydı gerekir. Bu kaynak ZIP'te ilgili Worker rotaları ve migration'lar bulunmadığından farklı ekran QR akışı arayüzde açıklanır ancak etkinleştirilmez. QR güvenlik sözleşmesi `SONRAKI_ASAMA_GEREKSINIMLERI.md` içindedir.

@@ -10,32 +10,32 @@
     profile: '<circle cx="12" cy="8.5" r="3.75"/><path d="M4.75 19.5c1.2-3.3 4-5 7.25-5s6.05 1.7 7.25 5"/>',
     security: '<path d="M12 3.25 5 6v5.6c0 4.4 3 8 7 9.15 4-1.15 7-4.75 7-9.15V6l-7-2.75Z"/><path d="m9.25 12.25 1.9 1.9 3.6-3.9"/>',
     apps: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>',
+    privacy: '<path d="M12 3.25 5 6v5.6c0 4.4 3 8 7 9.15 4-1.15 7-4.75 7-9.15V6l-7-2.75Z"/><path d="M8.75 12h6.5M12 8.75v6.5"/>',
+    passport: '<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M8 9h4M8 12h8M8 15h5M17 8.5v.01"/>',
     trash: '<path d="M4.5 7h15M9.5 7V4.75h5V7M6.5 7l.8 12.25h9.4L17.5 7M10.25 10.75v5M13.75 10.75v5"/>',
     logout: '<path d="M14.5 4.75H18a1.25 1.25 0 0 1 1.25 1.25v12A1.25 1.25 0 0 1 18 19.25h-3.5M10 8l-4 4 4 4M6 12h9"/>',
     alert: '<path d="M12 4 3.5 19h17L12 4Z"/><path d="M12 10v4M12 16.75v.01"/>'
   };
   const icon = (n, cls) => `<svg class="ico${cls ? " " + cls : ""}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[n]}</svg>`;
   const initial = (n) => esc(String(n || "?").trim().charAt(0).toUpperCase());
-  /* Uygulama görselleri: bilinen uygulamalar için özel simge, diğerleri için kimliğe göre üretilen degrade karo */
-  const APP_ART = {
-    "sanal-banka": ["#3b6fd8", "#1a2f6b", '<path d="M5 10h14L12 5.5 5 10Z"/><path d="M7 10.5v6M10.3 10.5v6M13.7 10.5v6M17 10.5v6M5 18.75h14"/>'],
-    "mikro-klima": ["#2fae93", "#145448", '<path d="M10 14.2V6a2 2 0 1 1 4 0v8.2a3.6 3.6 0 1 1-4 0Z"/><path d="M12 9.5v6"/>'],
-    "nexus-pass": ["#9a6ae0", "#3e2470", '<path d="M5 8.5a1.5 1.5 0 0 1 1.5-1.5h11A1.5 1.5 0 0 1 19 8.5v1.75a1.75 1.75 0 0 0 0 3.5v1.75a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 15.5v-1.75a1.75 1.75 0 0 0 0-3.5V8.5Z"/><path d="M14 7.5v9" stroke-dasharray="1.5 2"/>']
-  };
-  const hue = (t) => { let h = 0; for (const ch of String(t)) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; };
-  function appArt(a) {
-    const k = APP_ART[a.id], h = hue(a.id || a.name);
-    const c1 = k ? k[0] : `hsl(${h} 55% 52%)`, c2 = k ? k[1] : `hsl(${(h + 28) % 360} 60% 24%)`;
-    const glyph = k ? `<g fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" transform="translate(6 6) scale(1.5)">${k[2]}</g>`
-      : `<text x="24" y="31" text-anchor="middle" font-size="20" font-weight="700" fill="#fff" font-family="-apple-system,system-ui,sans-serif">${initial(a.name)}</text>`;
-    return `<svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="g${esc(a.id)}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><rect width="48" height="48" fill="url(#g${esc(a.id)})"/><path d="M0 0h48v22C32 28 16 18 0 26Z" fill="#fff" opacity=".09"/>${glyph}</svg>`;
+  /* Uygulama görsellerinde uydurma çizim kullanılmaz: kayıtlı kapak, resmi ikon ve site favicon
+   * sırasıyla denenir. URL yalnızca HTTPS uygulama adreslerinden türetilir. */
+  function siteFavicon(raw) {
+    try {
+      const u = new URL(raw);
+      if (u.protocol !== "https:") return "";
+      return new URL("favicon.ico", u.href.endsWith("/") ? u.href : u.href + "/").href;
+    } catch (_) { return ""; }
+  }
+  function authAppIcon(id, name) {
+    const url = siteFavicon(C.APP_URLS && C.APP_URLS[id]);
+    return `<span class="app-icon">${url ? `<img src="${esc(url)}" alt="" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span class="app-icon-letter" hidden>${initial(name)}</span>` : `<span class="app-icon-letter">${initial(name)}</span>`}</span>`;
   }
   const authAside = () => `<aside class="auth-aside" aria-hidden="true"><div class="aside-in">
     <div class="id-demo"><div class="id-demo-top">${LOGO}<span>FOREVYE ID</span><svg class="chip" viewBox="0 0 34 26"><rect x=".5" y=".5" width="33" height="25" rx="5"/><path d="M11 .5v25M23 .5v25M.5 9h10.5M23 9h10.5M.5 17h10.5M23 17h10.5"/></svg></div>
       <div class="id-demo-av">${icon("profile")}</div><div class="id-demo-name">#FOREVYE2026</div><div class="id-demo-line"></div><div class="id-demo-line s"></div></div>
     <h2>Tek hesap, tüm FOREVYE uygulamaları.</h2><p>Bankacılık, iklim kontrolü ve geçiş kartı tek kimlikle açılır. Parolan hiçbir uygulamaya gönderilmez.</p>
-    <div class="aside-apps">${["sanal-banka", "mikro-klima", "nexus-pass"].map((id) => `<span class="app-icon">${appArt({ id, name: id })}</span>`).join("")}</div></div></aside>`;
-  window.FID_ART = appArt;
+    <div class="aside-apps">${[["sanal-banka","Sanal Banka"],["mikro-klima","Mikro-Klima"],["nexus-pass","Nexus Pass"]].map(([id,n]) => authAppIcon(id,n)).join("")}</div></div></aside>`;
   const LOGO = `<span class="logo" aria-label="FiD"><img src="./assets/fid-mark.png" alt="FiD"></span>`;
   let user = null;
   const ctx = {};
@@ -185,7 +185,7 @@
   function layout(active, inner) {
     const link = (h, t, ic) => `<a href="#${h}" class="${active === h ? "on" : ""}"${active === h ? ' aria-current="page"' : ""}>${icon(ic)}<span>${t}</span></a>`;
     app(`<div class="shell"><nav class="side" aria-label="Hesap menüsü"><div class="brand" style="margin-bottom:1rem">${LOGO}<span class="brand-name">FOREVYE <b>ID</b></span></div>
-      ${link("/profil", "Profil", "profile")}${link("/guvenlik", "Güvenlik", "security")}${link("/uygulamalar", "Uygulamalar", "apps")}${link("/hesap-sil", "Hesabı sil", "trash")}
+      ${link("/profil", "Profil", "profile")}${link("/guvenlik", "Güvenlik", "security")}${link("/uygulamalar", "Uygulamalar", "apps")}${link("/passport", "Passport", "passport")}${link("/gizlilik", "Gizlilik", "privacy")}
       <div class="grow"></div><a href="#" id="lo" class="lo">${icon("logout")}<span>Çıkış yap</span></a></nav><main>${inner}</main></div>`);
     $("#lo").onclick = async (e) => { e.preventDefault(); await api.logout(); user = null; go("/giris"); };
   }
@@ -267,13 +267,22 @@
   const EVT = { google_linked: "Google hesabı bağlandı", google_unlinked: "Google bağlantısı kaldırıldı", app_authorized: "Uygulamaya giriş izni verildi", register: "Hesap oluşturuldu", email_verified: "E-posta doğrulandı", login: "Giriş", failed_login: "Başarısız giriş denemesi", new_device: "Yeni cihazdan giriş", logout: "Çıkış", logout_all: "Tüm cihazlardan çıkış", password_reset: "Parola sıfırlandı", username: "Kullanıcı adı değişti", photo: "Profil fotoğrafı güncellendi", photo_removed: "Profil fotoğrafı kaldırıldı", session_revoked: "Oturum sonlandırıldı", app_disconnected: "Uygulama bağlantısı kaldırıldı", "2fa_enabled": "2FA etkinleştirildi", "2fa_disabled": "2FA kapatıldı", google_linked: "Google bağlandı", google_unlinked: "Google bağlantısı kaldırıldı" };
   async function vSecurity() {
     const u = user = await api.me();
-    const [sessions, events] = await Promise.all([api.sessions(), api.events ? api.events().catch(() => []) : []]);
+    const [sessionResult, eventResult] = await Promise.all([api.sessions(), api.events ? api.events().catch(() => []) : []]);
+    const sessions = Array.isArray(sessionResult) ? sessionResult : [];
+    const events = Array.isArray(eventResult) ? eventResult : [];
     const s = ctx.tfSetup;
+    const emailOk = !!u.emailVerified;
+    const twoFaOk = !!(u.twoFactor && u.twoFactor.enabled);
+    const protectionCount = Number(emailOk) + Number(twoFaOk);
+    const securityTitle = protectionCount === 2 ? "Temel hesap korumaların etkin" : protectionCount === 1 ? "Hesabın daha iyi korunabilir" : "Hesap korumalarını tamamla";
+    const securityDesc = protectionCount === 2
+      ? "E-posta doğrulaması ve iki aşamalı doğrulama açık. Oturumlarını yine de düzenli kontrol et."
+      : !emailOk ? "Önce e-posta doğrulamasını tamamla; ardından iki aşamalı doğrulamayı etkinleştir." : "E-posta doğrulaması açık. Hesabına ikinci bir doğrulama katmanı eklemen önerilir.";
     let tf;
     if (u.twoFactor.enabled) {
       tf = `<p>Durum: <span class="badge ok">Açık</span> · Yöntem: <b>${u.twoFactor.method === "email" ? "E-posta kodu" : "Authenticator"}</b></p>
         <form id="tfoff"><label>Kapatmak için parolanız</label><input type="password" name="password" required><div class="err"></div><button class="btn dng" style="margin-top:.8rem">2FA'yı kapat</button></form>
-        <p class="hint">Yöntemi değiştirmek için önce kapatıp yeniden etkinleştirin. Aynı anda yalnızca bir yöntem etkindir (açık karar, bkz. README).</p>`;
+        <p class="hint">Yöntemi değiştirmek için önce kapatıp yeniden etkinleştirin. Aynı anda yalnızca bir yöntem etkindir.</p>`;
     } else if (s) {
       tf = `<form id="tfon"><p class="mut sm">${s.method === "email" ? "E-postanıza bir kurulum kodu gönderdik." : "Authenticator uygulamanıza aşağıdaki anahtarı elle ekleyin, ardından üretilen kodu girin."}</p>
         ${s.method === "totp" ? `<div class="mut sm">Gizli anahtar</div><div class="mono" style="font-size:1.05rem;margin:.2rem 0">${esc(s.secret)}</div><div class="mut sm">otpauth bağlantısı</div><div class="mono sm">${esc(s.uri)}</div>` : ""}
@@ -283,17 +292,31 @@
       tf = `<p>Durum: <span class="badge">Kapalı</span> <span class="mut sm">İsteğe bağlı.</span></p>
         <form id="tfgo"><label>Yöntem</label><div class="row"><label style="margin:0;color:var(--txt)"><input type="radio" name="method" value="email" checked> E-posta kodu</label><label style="margin:0;color:var(--txt)"><input type="radio" name="method" value="totp"> Authenticator uygulaması</label></div>
         <label>Güvenli yeniden doğrulama: parolanız</label><input type="password" name="password" required><div class="err"></div><button class="btn pri" style="margin-top:.8rem">Kuruluma başla</button></form>
-        <p class="hint">Yedek kurtarma kodu sunulmaz. E-posta/Authenticator erişimi kaybedilirse kurtarma e-posta üzerinden yürür.</p>`;
+        <p class="hint">Yedek kurtarma kodları mevcut sunucu sözleşmesinde henüz bulunmuyor. E-posta/Authenticator erişimini kaybedersen hesap kurtarma e-posta akışıyla yürür.</p>`;
     }
-    layout("/guvenlik", `<h1>Güvenlik</h1>
+    const recentEvents = events.slice(0, 6);
+    layout("/guvenlik", `<h1>Güvenlik merkezi</h1>
+      <p class="mut">Hesabının koruma durumunu, cihaz oturumlarını ve güvenlik hareketlerini tek yerden takip et.</p>
+      <section class="security-overview wide" aria-label="Güvenlik durumu">
+        <div class="security-overview-copy"><span class="eyebrow">FOREVYE ID · GÜVENLİK DURUMU</span><h2>${securityTitle}</h2><p>${securityDesc}</p></div>
+        <div class="security-score"><strong>${protectionCount}<small>/2</small></strong><span>temel koruma</span></div>
+      </section>
+      <div class="security-check-grid">
+        <div class="security-check"><span class="check-mark ${emailOk ? "good" : "pending"}">${emailOk ? "✓" : "!"}</span><div><b>E-posta doğrulaması</b><small>${emailOk ? "Doğrulanmış" : "Henüz doğrulanmadı"}</small></div></div>
+        <div class="security-check"><span class="check-mark ${twoFaOk ? "good" : "pending"}">${twoFaOk ? "✓" : "!"}</span><div><b>İki aşamalı doğrulama</b><small>${twoFaOk ? "Etkin · " + (u.twoFactor.method === "email" ? "E-posta" : "Authenticator") : "Henüz etkin değil"}</small></div></div>
+        <div class="security-check"><span class="check-mark ${sessions.length ? "good" : "pending"}">${sessions.length}</span><div><b>Açık oturum</b><small>${sessions.length} etkin cihaz oturumu</small></div></div>
+      </div>
       <div class="card wide"><h2>İki aşamalı doğrulama (2FA)</h2>${tf}</div>
       <div class="card wide"><div class="row sp"><h2 style="margin:0">Açık oturumlar ve cihazlar</h2><button class="btn dng sm" id="la">Tüm cihazlardan çıkış</button></div>
-        <p class="hint">Yaklaşık konum/IP ve son etkinlik gösterilir; hassas konum takibi yapılmaz. Bir uygulamadan çıkmak diğerlerini kapatmaz.</p>
-        <div class="list">${sessions.map((x) => `<div class="row sp"><div><b>${esc(x.device)}</b> ${x.current ? '<span class="badge ok">bu cihaz</span>' : ""} <span class="badge">${esc(x.deviceType || "")}</span><div class="mut sm">${esc(x.location)} · Son etkinlik: ${fmt(x.lastActive)} · ${esc(x.status)}</div></div>
-          <button class="btn sm" data-rv="${esc(x.id)}">Oturumu kapat</button></div>`).join("")}</div></div>
+        <p class="hint">Yaklaşık konum/IP ve son etkinlik gösterilir; hassas konum takibi yapılmaz. Tanımadığın bir cihaz görürsen oturumu hemen kapat.</p>
+        <div class="list">${sessions.length ? sessions.map((x) => `<div class="row sp session-row"><div><b>${esc(x.device)}</b> ${x.current ? '<span class="badge ok">bu cihaz</span>' : ""} <span class="badge">${esc(x.deviceType || "")}</span><div class="mut sm">${esc(x.location)} · Son etkinlik: ${fmt(x.lastActive)} · ${esc(x.status)}</div></div>
+          <button class="btn sm" data-rv="${esc(x.id)}">Oturumu kapat</button></div>`).join("") : '<div class="mut">Etkin oturum bilgisi alınamadı.</div>'}</div></div>
       ${C.MOCK ? "" : `<div class="card wide"><h2>Google ile giriş</h2>${u.google.linked ? `<p>Bağlı Google hesabı: <b>${esc(u.google.email)}</b></p><button class="btn dng sm" id="gun">Google bağlantısını kaldır</button><p class="hint">Hesabın parolası yoksa önce “Şifremi unuttum” ile bir parola belirle.</p>` : `<p class="mut sm">Google hesabını bağlarsan onunla da giriş yapabilirsin.</p><div id="gbox" style="margin-top:.5rem"></div>`}</div>`}
-      <div class="card wide"><h2>Güvenlik olayları</h2><div class="list">${events.length ? events.map((e) => `<div class="row sp"><span>${esc(EVT[e.type] || e.type)} <span class="mut sm">${esc(e.detail)}</span></span><span class="mut sm">${fmt(e.at)}</span></div>`).join("") : '<div class="mut">Kayıt yok.</div>'}</div>
-        <p class="hint">Yeni cihaz girişleri ve şüpheli girişler e-posta ile bildirilir. Şüpheli girişte otomatik hesap kilitleme veya zorunlu ek doğrulama yoktur; yalnızca bildirim gönderilir.</p></div>`);
+      <div class="card wide"><div class="row sp"><h2 style="margin:0">Son güvenlik hareketleri</h2><span class="badge">${events.length} kayıt</span></div>
+        <div class="security-timeline">${recentEvents.length ? recentEvents.map((e) => `<div class="security-event"><span class="timeline-dot"></span><div><b>${esc(EVT[e.type] || e.type)}</b><small>${esc(e.detail || "Güvenlik olayı")}</small></div><time>${fmt(e.at)}</time></div>`).join("") : '<div class="mut">Henüz güvenlik olayı kaydı yok.</div>'}</div>
+        <p class="hint">Yeni cihaz girişleri ve şüpheli girişler mevcut sunucu tarafından kaydedildiği ölçüde burada görünür. Bu ekranın verileri mevcut güvenlik olayı API’sinden gelir.</p></div>
+      <div class="card wide"><h2>Bir sonraki güvenlik katmanı</h2><p class="mut sm">Bu iki özellik canlı hale gelmeden önce kimlik Worker’ına ve veritabanına destek eklenmesi gerekir. Bu nedenle burada sahte etkinleştirme düğmesi bulunmaz.</p>
+        <div class="future-feature-grid"><div><b>Passkey / cihaz anahtarı</b><span class="badge warn">Worker desteği gerekli</span><small>Sunucu challenge üretimi, WebAuthn credential kaydı ve imza doğrulaması eklenecek.</small></div><div><b>Tek kullanımlık kurtarma kodları</b><span class="badge warn">Worker desteği gerekli</span><small>Kodların hash ile saklanması, tek kullanım ve yenileme akışı kurulacak.</small></div></div></div>`);
     bindForm("#tfgo", async (d) => { ctx.tfSetup = await api.twoFaStart(d); vSecurity(); });
     bindForm("#tfon", async (d) => { await api.twoFaEnable({ code: d.code }); ctx.tfSetup = null; toast("2FA etkinleştirildi."); vSecurity(); });
     bindForm("#tfoff", async (d) => { await api.twoFaDisable(d); toast("2FA kapatıldı."); vSecurity(); });
@@ -303,7 +326,59 @@
     }
     const tfx = $("#tfx"); if (tfx) tfx.onclick = () => { ctx.tfSetup = null; vSecurity(); };
     $("#la").onclick = async () => { if (!confirm("Tüm cihazlardaki oturumlar kapatılsın mı? Bu cihaz dahil.")) return; await api.logoutAll(); user = null; go("/giris"); };
-    document.querySelectorAll("[data-rv]").forEach((b) => (b.onclick = async () => { const r = await api.revokeSession(b.dataset.rv); if (r.wasCurrent) { user = null; go("/giris"); } else { toast("Oturum kapatıldı."); vSecurity(); } }));
+    document.querySelectorAll("[data-rv]").forEach((b) => (b.onclick = async () => { try { const r = await api.revokeSession(b.dataset.rv); if (r.wasCurrent) { user = null; go("/giris"); } else { toast("Oturum kapatıldı."); vSecurity(); } } catch (e) { toast(e.message); } }));
+  }
+
+  /* ---------------- FOREVYE ID Passport: cihaza uygun kimlik akışı ---------------- */
+  async function vPassport() {
+    const u = user = await api.me();
+    layout("/passport", `<div class="passport-page">
+      <span class="eyebrow">FOREVYE ID · PASSPORT</span>
+      <h1>Her ekrana doğru giriş yöntemi</h1>
+      <p class="mut passport-intro">Passport, kimlik doğrulamayı kullandığın cihaza göre düzenler. Tek telefonla girişte QR gerekmez; QR yalnızca başka bir ekranda başlatılan eşleştirmede anlamlıdır.</p>
+
+      <section class="passport-hero card wide" aria-label="Passport özeti">
+        <div class="passport-hero-mark" aria-hidden="true">${icon("passport")}</div>
+        <div><span class="badge ok">Hesap oturumu açık</span><h2>${esc(u.username || u.email || "FOREVYE ID hesabın")}</h2><p class="mut sm">Kimlik onayları bu FOREVYE ID hesabında verilir. Parolan bağlı uygulamalara aktarılmaz.</p></div>
+      </section>
+
+      <div class="passport-flow-grid">
+        <section class="card passport-flow-card" aria-labelledby="passport-same-title">
+          <div class="passport-flow-top"><span class="passport-step">01</span><span class="badge ok">Mevcut giriş akışı</span></div>
+          <h2 id="passport-same-title">Bu telefonda veya aynı cihazda</h2>
+          <p class="mut sm">FOREVYE uygulamasını ve FOREVYE ID'yi aynı telefonda kullanıyorsan QR taramazsın.</p>
+          <ol class="passport-steps">
+            <li><b>Uygulamadan giriş başlat</b><small>Uygulama seni güvenli şekilde FOREVYE ID'ye yönlendirir.</small></li>
+            <li><b>Hesabını ve izinleri kontrol et</b><small>İsteyen uygulamanın adını ve talep ettiği erişimleri görürsün.</small></li>
+            <li><b>Onayla ve uygulamaya dön</b><small>Mevcut PKCE yetkilendirme akışı tek kullanımlık kodla uygulamaya geri döner.</small></li>
+          </ol>
+          <div class="passport-callout"><b>QR yok, kamera yok.</b><span>Telefonunda aynı anda hem QR göstermen hem de onu okutman gerekmez. Giriş isteği uygulamadan ID'ye yönlendirme ile taşınır.</span></div>
+        </section>
+
+        <section class="card passport-flow-card" aria-labelledby="passport-cross-title">
+          <div class="passport-flow-top"><span class="passport-step">02</span><span class="badge warn">Worker desteği gerekli</span></div>
+          <h2 id="passport-cross-title">Bilgisayarda veya başka ekranda</h2>
+          <p class="mut sm">QR bilgisayarın/diğer ekranın üzerinde gösterilir. Telefonun yalnızca onay cihazı olur.</p>
+          <ol class="passport-steps">
+            <li><b>Bilgisayarda giriş isteği oluştur</b><small>Bilgisayar kısa ömürlü, tek kullanımlık bir eşleştirme isteği başlatır ve QR'ı kendi ekranında gösterir.</small></li>
+            <li><b>Telefonla QR'ı tara</b><small>FOREVYE ID telefon ekranında isteyen uygulamanın adını, alan adını ve izinlerini açar.</small></li>
+            <li><b>Telefonundan açıkça onay ver</b><small>Onay verilirse yalnızca o bilgisayardaki bekleyen istek tamamlanır; reddedersen istek iptal edilir.</small></li>
+          </ol>
+          <div class="passport-callout pending"><b>Bu bağlantı henüz etkin değil.</b><span>Mevcut Worker'da cihaz eşleştirme challenge/QR uçları bulunmadığından burada sahte QR veya çalışıyormuş gibi bir tarama düğmesi gösterilmiyor.</span></div>
+        </section>
+      </div>
+
+      <section class="card wide passport-security" aria-labelledby="passport-security-title">
+        <div class="row sp passport-security-head"><h2 id="passport-security-title">Passport güvenlik kuralları</h2><span class="badge">Tasarım sözleşmesi</span></div>
+        <div class="passport-rule-grid">
+          <div><b>Kalıcı QR yok</b><small>QR içinde User ID, e-posta, parola veya uzun ömürlü erişim tokenı bulunmaz.</small></div>
+          <div><b>Kısa ömür ve tek kullanım</b><small>İstek süreli olur; onaylandıktan, reddedildikten veya süresi dolduktan sonra tekrar kullanılamaz.</small></div>
+          <div><b>Önce neye izin verdiğini gör</b><small>Telefon; uygulama adını, doğrulanmış alan adını ve istenen izinleri onaydan önce gösterir.</small></div>
+          <div><b>Elle kod alternatifi</b><small>Kamera kullanılamadığında bilgisayardaki kısa eşleştirme kodu telefona girilebilir; aynı süre ve tek kullanım kuralları geçerlidir.</small></div>
+        </div>
+        <p class="hint">Mevcut sistemde aynı cihazdaki uygulama girişi zaten <code>/#/baglan</code> PKCE akışıyla çalışır. Başka ekranla eşleştirme ise ayrı Worker uçları ve D1 tarafında tek kullanımlık istek kaydı eklenmeden açılmamalıdır.</p>
+      </section>
+    </div>`);
   }
 
   /* ---------------- Uygulamalar (Registry kataloğundan dinamik) ---------------- */
@@ -311,18 +386,25 @@
   const statusBadge = (a) => a.status === "suspended" ? '<span class="badge warn">askıda</span>'
     : a.connected ? (a.needsConsent ? '<span class="badge warn">yeni izin gerekiyor</span>' : '<span class="badge ok">bağlı</span>') : '<span class="badge">bağlı değil</span>';
   function appCard(a) {
-    const art = appArt(a);
-    const icon = a.iconUrl ? `<img alt="" src="${esc(a.iconUrl)}" loading="lazy" onerror="this.outerHTML=this.nextElementSibling.innerHTML"><template>${art}</template>` : art;
     const launchUrl = a.appUrl && a.status !== "suspended" && /^https:\/\//i.test(a.appUrl) ? a.appUrl : "";
-    const iconControl = launchUrl
-      ? `<a class="app-icon app-icon-link" href="${esc(launchUrl)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(a.name)} uygulamasını aç" title="${esc(a.name)} uygulamasını aç">${icon}</a>`
-      : `<div class="app-icon">${icon}</div>`;
+    const favicon = siteFavicon(a.appUrl);
+    const iconSrc = a.iconUrl || favicon;
+    const cover = a.coverUrl ? `<img class="app-cover-photo" src="${esc(a.coverUrl)}" alt="${esc(a.name)} uygulama kapağı" loading="lazy" onerror="this.remove();this.parentElement.classList.remove('has-photo')">` : "";
+    const brandIcon = iconSrc
+      ? `${launchUrl ? `<a class="app-icon app-icon-link" href="${esc(launchUrl)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(a.name)} uygulamasını aç">` : `<span class="app-icon">`}<img src="${esc(iconSrc)}" alt="" loading="lazy" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span class="app-cover-letter" hidden>${initial(a.name)}</span>${launchUrl ? "</a>" : "</span>"}`
+      : `${launchUrl ? `<a class="app-icon app-icon-link" href="${esc(launchUrl)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(a.name)} uygulamasını aç">${initial(a.name)}</a>` : `<span class="app-icon app-cover-letter">${initial(a.name)}</span>`}`;
     const open = launchUrl ? `<a class="btn sm pri" href="${esc(launchUrl)}" target="_blank" rel="noopener noreferrer">Uygulamayı aç</a>` : "";
     const connect = !a.connected && a.status !== "suspended" && C.MOCK ? `<button class="btn sm" data-cn="${esc(a.id)}">Bağla (demo)</button>` : "";
-    return `<article class="app-card"><div class="app-head">${iconControl}<div class="app-title"><h2>${esc(a.name)}</h2>${statusBadge(a)}</div></div>
+    const rawScopes = Array.isArray(a.scopes) ? a.scopes : [];
+    const scopeSensitive = rawScopes.some((scope) => /balance|transaction|orders|profile_photo|email/i.test(typeof scope === "string" ? scope : (scope && scope.id) || ""));
+    const permissionBadge = scopeSensitive ? '<span class="badge warn">Hassas veri izni</span>' : '<span class="badge">Temel izinler</span>';
+    return `<article class="app-card">
+      <div class="app-cover ${a.coverUrl ? "has-photo" : "no-photo"}">${cover}<div class="app-cover-brand">${brandIcon}<span>${esc(a.name)}</span></div><span class="app-cover-category">${esc(a.category || "Uygulama")}</span></div>
+      <div class="app-head"><div class="app-title"><h2>${esc(a.name)}</h2>${statusBadge(a)}</div></div>
       <p class="mut app-desc">${esc(a.description || "Açıklama eklenmemiş.")}</p>
-      <details class="app-scopes"><summary>İzinler (${a.scopes.length})</summary><ul>${a.scopes.map((s) => `<li>${esc(scopeText(s))}</li>`).join("")}</ul></details>
-      ${a.connected ? `<form data-nf="${esc(a.id)}" class="row"><input type="text" name="n" maxlength="32" aria-label="${esc(a.name)} için görünen ad" placeholder="Bu uygulamaya özel görünen ad" value="${esc(a.displayName)}" style="flex:1;min-width:160px"><button class="btn sm">Kaydet</button></form>` : ""}
+      <div class="app-permission-line">${permissionBadge}<span class="mut sm">${rawScopes.length} izin kapsamı</span></div>
+      <details class="app-scopes"><summary>Uygulama erişimlerini incele (${rawScopes.length})</summary><ul>${rawScopes.length ? rawScopes.map((scope) => `<li>${esc(scopeText(scope))}</li>`).join("") : "<li>Sunucudan izin kapsamı bilgisi dönmedi.</li>"}</ul><p class="hint">Bunlar uygulama kaydından dönen izin kapsamlarıdır. Bağlantıyı kaldırmak, o uygulamanın FOREVYE ID erişimini iptal eder.</p></details>
+      ${a.connected ? `<form data-nf="${esc(a.id)}" class="row app-display-name"><input type="text" name="n" maxlength="32" aria-label="${esc(a.name)} için görünen ad" placeholder="Bu uygulamaya özel görünen ad" value="${esc(a.displayName)}"><button class="btn sm">Kaydet</button></form>` : ""}
       <div class="row sp app-actions">${open || connect || "<span></span>"}${a.connected ? `<button class="btn dng sm" data-dc="${esc(a.id)}">Bağlantıyı kaldır</button>` : ""}</div></article>`;
   }
   function renderAppsUnavailable(error) {
@@ -360,31 +442,80 @@
     };
   }
   async function vApps() {
-    layout("/uygulamalar", `<h1>Uygulamalarım</h1><p class="mut">Bağlı uygulamalarını, izinlerini ve uygulama erişimlerini buradan yönetebilirsin.</p><div class="card wide app-loading" role="status"><span class="app-loading-dot"></span> Uygulama listesi sunucudan yükleniyor…</div>`);
+    layout("/uygulamalar", `<div class="apps-hero"><div><span class="eyebrow">FOREVYE EKOSİSTEMİ</span><h1>Uygulamalar ve izinler</h1><p class="mut">Hangi uygulamaların kimliğine bağlı olduğunu, hangi erişim kapsamlarını istediğini ve bağlantıları buradan yönet.</p></div><div class="apps-lamp-slot" aria-hidden="true"></div></div><div class="card wide app-loading" role="status"><span class="app-loading-dot"></span> Uygulama listesi sunucudan yükleniyor…</div>`);
     try {
       user = await api.me();
       const r = await api.apps(appsQ);
+      const items = Array.isArray(r.items) ? r.items : [];
       const pages = Math.max(1, Math.ceil(r.total / Math.max(1, r.pageSize || 12)));
       if (appsQ.page > pages) { appsQ.page = pages; return vApps(); }
-      layout("/uygulamalar", `<h1>Uygulamalarım</h1>
-        <p class="mut">Her uygulama yalnızca kendi izin kapsamını alır ve diğer uygulamaların oturum/verilerine erişemez. Bir bağlantıyı kaldırmak diğerlerini ve merkezi hesabı etkilemez.</p>
+      const connectedCount = items.filter((a) => a.connected).length;
+      const sensitiveCount = items.filter((a) => a.connected && (a.scopes || []).some((scope) => /balance|transaction|orders|profile_photo|email/i.test(typeof scope === "string" ? scope : (scope && scope.id) || ""))).length;
+      layout("/uygulamalar", `<div class="apps-hero"><div><span class="eyebrow">FOREVYE EKOSİSTEMİ</span><h1>Uygulamalar ve izinler</h1><p class="mut">Her uygulamanın bağlantısını ve talep ettiği erişim kapsamlarını ayrı ayrı incele. İstemediğin bağlantıyı buradan kaldırabilirsin.</p></div><div class="apps-lamp-slot" aria-hidden="true"></div></div>
+        <div class="apps-metrics"><div><strong>${r.total}</strong><span>Katalog kaydı</span></div><div><strong>${connectedCount}</strong><span>Bu sayfadaki bağlılar</span></div><div><strong>${sensitiveCount}</strong><span>Hassas kapsam içeren</span></div></div>
         <div class="toolbar"><input type="search" id="aq" aria-label="Uygulama ara" placeholder="Uygulama ara…" value="${esc(appsQ.q)}">
           <select id="ac" aria-label="Kategori"><option value="">Tüm kategoriler</option>${r.categories.map((c) => `<option value="${esc(c)}"${c === appsQ.category ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></div>
-        <div class="hint" role="status">${r.total} uygulama</div>
-        <div class="app-grid">${r.items.length ? r.items.map(appCard).join("") : '<div class="card wide mut">Eşleşen uygulama yok.</div>'}</div>
+        <div class="hint" role="status">${r.total} katalog kaydı · kartlarda sunucunun döndürdüğü gerçek görseller kullanılır; kapak yoksa uygulamanın kendi ikonu/site favicon’u gösterilir.</div>
+        <div class="app-grid">${items.length ? items.map(appCard).join("") : '<div class="card wide mut">Eşleşen uygulama yok.</div>'}</div>
         ${pages > 1 ? `<div class="row pager"><button class="btn sm" id="pp"${appsQ.page <= 1 ? " disabled" : ""}>‹ Önceki</button><span class="mut sm">Sayfa ${appsQ.page} / ${pages}</span><button class="btn sm" id="pn"${appsQ.page >= pages ? " disabled" : ""}>Sonraki ›</button></div>` : ""}`);
       let t; const aq = $("#aq");
       aq.oninput = () => { clearTimeout(t); t = setTimeout(() => { appsQ.q = aq.value; appsQ.page = 1; vApps().then(() => { const n = $("#aq"); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }); }, 300); };
       $("#ac").onchange = (e) => { appsQ.category = e.target.value; appsQ.page = 1; vApps(); };
       if ($("#pp")) $("#pp").onclick = () => { appsQ.page--; vApps(); };
       if ($("#pn")) $("#pn").onclick = () => { appsQ.page++; vApps(); };
-      document.querySelectorAll("[data-dc]").forEach((b) => (b.onclick = async () => { if (!confirm("Bu uygulamanın hesabınıza erişimi kaldırılsın mı?")) return; try { await api.disconnectApp(b.dataset.dc); } catch (x) { toast(x.message); } vApps(); }));
+      document.querySelectorAll("[data-dc]").forEach((b) => (b.onclick = async () => { if (!confirm("Bu uygulamanın FOREVYE ID erişimi kaldırılsın mı?")) return; b.disabled = true; try { await api.disconnectApp(b.dataset.dc); toast("Uygulama erişimi kaldırıldı."); } catch (x) { toast(x.message); } vApps(); }));
       document.querySelectorAll("[data-cn]").forEach((b) => (b.onclick = async () => { try { await api.connectApp(b.dataset.cn); } catch (x) { toast(x.message); } vApps(); }));
       document.querySelectorAll("[data-nf]").forEach((f) => f.addEventListener("submit", async (e) => { e.preventDefault(); try { await api.setAppName(f.dataset.nf, new FormData(f).get("n")); toast("Görünen ad kaydedildi."); } catch (x) { toast(x.message); } }));
     } catch (e) {
       if (e && e.code === "UNAUTHORIZED") throw e;
       renderAppsUnavailable(e);
     }
+  }
+
+  /* ---------------- Gizlilik ve veri merkezi ---------------- */
+  async function vPrivacy() {
+    layout("/gizlilik", `<h1>Gizlilik ve veri merkezi</h1><p class="mut">FOREVYE ID'nin mevcut kimlik servisinde tuttuğu ve sana gösterdiği hesap verilerini incele.</p><div class="card wide app-loading" role="status"><span class="app-loading-dot"></span> Hesap verileri hazırlanıyor…</div>`);
+    const [u, sessionResult, eventResult, appResult] = await Promise.all([
+      api.me(), api.sessions(), api.events ? api.events().catch(() => []) : [], api.apps({ q: "", category: "", page: 1, pageSize: 1000 })
+    ]);
+    const sessions = Array.isArray(sessionResult) ? sessionResult : [];
+    const events = Array.isArray(eventResult) ? eventResult : [];
+    const allApps = Array.isArray(appResult.items) ? appResult.items : [];
+    const connected = allApps.filter((a) => a.connected);
+    const lastEvents = events.slice(0, 5);
+    layout("/gizlilik", `<h1>Gizlilik ve veri merkezi</h1><p class="mut">Hesap bilgilerini dışa aktar, bağlı uygulamaları gözden geçir ve hesabınla ilgili kalıcı işlemlere ulaş.</p>
+      <div class="privacy-summary-grid"><div class="privacy-summary"><span>Merkezi User ID</span><b class="mono">${esc(u.userId)}</b></div><div class="privacy-summary"><span>Bağlı uygulama</span><b>${connected.length}</b></div><div class="privacy-summary"><span>Etkin cihaz oturumu</span><b>${sessions.length}</b></div></div>
+      <div class="card wide"><div class="row sp privacy-card-head"><div><h2>Verilerinin bir kopyasını al</h2><p class="mut sm">Profil, doğrulama durumu, bağlı uygulama izinleri, oturum özeti ve güvenlik olaylarından oluşan JSON dosyası hazırlanır.</p></div><span class="badge ok">Cihazında hazırlanır</span></div>
+        <button class="btn pri" id="privacy-export">Hesap verilerimi dışa aktar</button><p class="hint">Dosya tarayıcında oluşturulur. Erişim jetonları, parola veya gizli anahtarlar dışa aktarılmaz. Bu, mevcut ID API'sinin döndürdüğü verilerin kopyasıdır; diğer uygulamaların kendi iç verilerini kapsamaz.</p></div>
+      <div class="card wide"><h2>Bağlı uygulamalar ve veri erişimi</h2>${connected.length ? `<div class="list">${connected.map((a) => `<div class="privacy-app-row"><div><b>${esc(a.name)}</b><small>${(a.scopes || []).map((x) => esc(scopeText(x))).join(" · ") || "İzin kapsamı bilgisi yok"}</small></div><span class="badge ok">Bağlı</span></div>`).join("")}</div>` : '<p class="mut">Bağlı uygulama bulunmuyor.</p>'}<p class="hint">Bir uygulamanın iznini kaldırmak için Uygulamalar sayfasına git. Bu işlem merkezi FOREVYE ID hesabını silmez.</p><a class="btn" href="#/uygulamalar">Uygulama ve izin merkezini aç</a></div>
+      <div class="card wide"><h2>Hesap verisi özeti</h2><div class="privacy-data-list"><div><span>E-posta</span><b>${esc(u.email)}</b><span class="badge ${u.emailVerified ? "ok" : "warn"}">${u.emailVerified ? "Doğrulanmış" : "Doğrulanmamış"}</span></div><div><span>Kullanıcı adı</span><b>${esc(u.username || "Belirlenmedi")}</b></div><div><span>Hesap oluşturma</span><b>${fmt(u.createdAt)}</b></div><div><span>İki aşamalı doğrulama</span><b>${u.twoFactor && u.twoFactor.enabled ? "Etkin" : "Kapalı"}</b></div><div><span>Google bağlantısı</span><b>${u.google && u.google.linked ? esc(u.google.email || "Bağlı") : "Bağlı değil"}</b></div></div></div>
+      <div class="card wide"><div class="row sp"><h2 style="margin:0">Son hesap hareketleri</h2><a href="#/guvenlik">Güvenlik merkezini aç</a></div><div class="privacy-events">${lastEvents.length ? lastEvents.map((e) => `<div><b>${esc(EVT[e.type] || e.type)}</b><small>${esc(e.detail || "")} · ${fmt(e.at)}</small></div>`).join("") : '<p class="mut">Kayıt bulunmuyor.</p>'}</div></div>
+      <div class="card wide privacy-delete"><div><h2>Hesabını sil</h2><p class="mut sm">Bu işlem geri alınamaz. Bağlı uygulamalardaki kimlik erişimini sona erdirir; uygulamaların kendi verileri ayrıca ele alınmalıdır.</p></div><a class="btn dng" href="#/hesap-sil">Hesap silme adımına geç</a></div>`);
+    const exportButton = $("#privacy-export");
+    if (exportButton) exportButton.onclick = () => {
+      try {
+        const exportData = {
+          format: "FOREVYE-ID-ACCOUNT-EXPORT",
+          version: 1,
+          generatedAt: new Date().toISOString(),
+          scope: "Bu dosya FOREVYE ID arayüzünün mevcut kimlik API'sinden alabildiği hesap verilerini içerir; bağlı uygulamaların özel verilerini içermez.",
+          account: {
+            userId: u.userId, email: u.email, emailVerified: !!u.emailVerified, username: u.username || null,
+            photo: u.photo || null, createdAt: u.createdAt,
+            twoFactor: { enabled: !!(u.twoFactor && u.twoFactor.enabled), method: u.twoFactor ? u.twoFactor.method : null },
+            google: { linked: !!(u.google && u.google.linked), email: u.google ? u.google.email : null }
+          },
+          sessions: sessions.map((x) => ({ device: x.device, deviceType: x.deviceType, location: x.location, createdAt: x.createdAt, lastActive: x.lastActive, status: x.status, current: !!x.current })),
+          connectedApplications: connected.map((a) => ({ id: a.id, name: a.name, category: a.category, displayName: a.displayName || "", scopes: (a.scopes || []).map((x) => ({ id: typeof x === "string" ? x : x.id || "", label: scopeText(x) })) })),
+          securityEvents: events.slice(0, 100).map((e) => ({ type: e.type, detail: e.detail || "", at: e.at }))
+        };
+        const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: "application/json;charset=utf-8" });
+        const url = URL.createObjectURL(blob); const a = document.createElement("a");
+        a.href = url; a.download = "forevye-id-veri-" + new Date().toISOString().slice(0, 10) + ".json";
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1500);
+        toast("Hesap verisi dosyası hazırlandı.");
+      } catch (e) { toast("Veri dosyası oluşturulamadı: " + e.message); }
+    };
   }
 
   /* ---------------- Uygulama girişi ("FOREVYE ID ile giriş") ---------------- */
@@ -452,8 +583,8 @@
   }
 
   /* ---------------- Yönlendirici ---------------- */
-  const routes = { "/giris": vLogin, "/kayit": vRegister, "/dogrula": vVerify, "/sifremi-unuttum": vForgot, "/sifirla": vReset, "/profil": vProfile, "/guvenlik": vSecurity, "/uygulamalar": vApps, "/hesap-sil": vDelete, "/baglan": vAuthorize };
-  const guarded = new Set(["/profil", "/guvenlik", "/uygulamalar", "/hesap-sil"]);
+  const routes = { "/giris": vLogin, "/kayit": vRegister, "/dogrula": vVerify, "/sifremi-unuttum": vForgot, "/sifirla": vReset, "/profil": vProfile, "/guvenlik": vSecurity, "/uygulamalar": vApps, "/passport": vPassport, "/gizlilik": vPrivacy, "/hesap-sil": vDelete, "/baglan": vAuthorize };
+  const guarded = new Set(["/profil", "/guvenlik", "/uygulamalar", "/passport", "/gizlilik", "/hesap-sil"]);
   async function route() {
     const p = (location.hash || "#/giris").slice(1).split("?")[0];
     const fn = routes[p];
