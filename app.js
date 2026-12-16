@@ -41,6 +41,8 @@
   const ctx = {};
   let lastMail = 0;
   let serverState = { state: C.MOCK ? "demo" : "checking" };
+  let devicePollTimer = null;
+  function stopDevicePoll() { if (devicePollTimer) { clearInterval(devicePollTimer); devicePollTimer = null; } }
 
   function renderServerStatus(state) {
     serverState = state || serverState;
@@ -109,10 +111,10 @@
   async function vLogin() {
     if (ctx.tf) {
       app(authShell(`<h1>İki aşamalı doğrulama</h1><p class="mut">${ctx.tf.method === "email" ? "E-postanıza gönderilen 6 haneli kodu girin." : "Authenticator uygulamanızdaki 6 haneli kodu girin."}</p>
-        <form id="f"><label>Kod</label><input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required autofocus><div class="err"></div><button class="btn pri block">Doğrula</button></form>
+        <form id="f"><label>Doğrulama kodu</label><input name="code" inputmode="text" autocomplete="one-time-code" maxlength="24" required autofocus><label class="row" style="justify-content:flex-start;margin-top:.8rem"><input type="checkbox" name="recoveryCode" value="1"> Tek kullanımlık kurtarma kodu kullan</label><div class="hint">Kurtarma kodunu seçersen kayıt sırasında verilen kodlardan birini tireli veya tiresiz gir. Her kod yalnızca bir kez kullanılabilir.</div><div class="err"></div><button class="btn pri block">Doğrula</button></form>
         <p class="sm mut" style="margin-top:1rem"><a href="#/giris" id="back">Geri dön</a></p>`));
       $("#back").onclick = (e) => { e.preventDefault(); ctx.tf = null; route(); };
-      bindForm("#f", async (d) => { const r = await api.login({ email: ctx.tf.email, challengeId: ctx.tf.challengeId, code: d.code }); ctx.tf = null; user = r.user; afterLogin(); });
+      bindForm("#f", async (d) => { const r = await api.login({ email: ctx.tf.email, challengeId: ctx.tf.challengeId, code: d.code, recoveryCode: d.recoveryCode === "1" }); ctx.tf = null; user = r.user; afterLogin(); });
       return;
     }
     app(authShell(`<h1>Giriş yap</h1><p class="mut">Tüm FOREVYE uygulamaları için tek hesap.</p>
@@ -280,9 +282,12 @@
       : !emailOk ? "Önce e-posta doğrulamasını tamamla; ardından iki aşamalı doğrulamayı etkinleştir." : "E-posta doğrulaması açık. Hesabına ikinci bir doğrulama katmanı eklemen önerilir.";
     let tf;
     if (u.twoFactor.enabled) {
-      tf = `<p>Durum: <span class="badge ok">Açık</span> · Yöntem: <b>${u.twoFactor.method === "email" ? "E-posta kodu" : "Authenticator"}</b></p>
+      const recoveryPanel = Array.isArray(ctx.tfRecoveryCodes) && ctx.tfRecoveryCodes.length
+        ? `<div class="notice info"><b>Yedek kurtarma kodların — yalnızca bu kez gösteriliyor</b><p class="sm">Bu kodları parola yöneticisi gibi güvenli bir yerde sakla. Her kod bir kez kullanılabilir. Bu ekran yenilenirse kodlar tekrar gösterilemez.</p><div class="recovery-code-grid">${ctx.tfRecoveryCodes.map((x) => `<code>${esc(x)}</code>`).join("")}</div><div class="row" style="margin-top:.7rem"><button class="btn sm" type="button" id="recovery-copy">Kodları kopyala</button><button class="btn sm" type="button" id="recovery-hide">Kaydettim, gizle</button></div></div>`
+        : `<p class="hint">10 adet yedek kurtarma kodu 2FA ilk etkinleştirildiğinde bir kez gösterilir. Eski hesaplarda yeni kod seti almak için 2FA'yı kapatıp yeniden etkinleştirin.</p>`;
+      tf = `<p>Durum: <span class="badge ok">Açık</span> · Yöntem: <b>${u.twoFactor.method === "email" ? "E-posta kodu" : "Authenticator"}</b></p>${recoveryPanel}
         <form id="tfoff"><label>Kapatmak için parolanız</label><input type="password" name="password" required><div class="err"></div><button class="btn dng" style="margin-top:.8rem">2FA'yı kapat</button></form>
-        <p class="hint">Yöntemi değiştirmek için önce kapatıp yeniden etkinleştirin. Aynı anda yalnızca bir yöntem etkindir.</p>`;
+        <p class="hint">Yöntemi değiştirmek için önce kapatıp yeniden etkinleştirin. Aynı anda yalnızca bir yöntem etkindir. 2FA kapatıldığında kullanılmamış kurtarma kodları da silinir.</p>`;
     } else if (s) {
       tf = `<form id="tfon"><p class="mut sm">${s.method === "email" ? "E-postanıza bir kurulum kodu gönderdik." : "Authenticator uygulamanıza aşağıdaki anahtarı elle ekleyin, ardından üretilen kodu girin."}</p>
         ${s.method === "totp" ? `<div class="mut sm">Gizli anahtar</div><div class="mono" style="font-size:1.05rem;margin:.2rem 0">${esc(s.secret)}</div><div class="mut sm">otpauth bağlantısı</div><div class="mono sm">${esc(s.uri)}</div>` : ""}
@@ -315,11 +320,13 @@
       <div class="card wide"><div class="row sp"><h2 style="margin:0">Son güvenlik hareketleri</h2><span class="badge">${events.length} kayıt</span></div>
         <div class="security-timeline">${recentEvents.length ? recentEvents.map((e) => `<div class="security-event"><span class="timeline-dot"></span><div><b>${esc(EVT[e.type] || e.type)}</b><small>${esc(e.detail || "Güvenlik olayı")}</small></div><time>${fmt(e.at)}</time></div>`).join("") : '<div class="mut">Henüz güvenlik olayı kaydı yok.</div>'}</div>
         <p class="hint">Yeni cihaz girişleri ve şüpheli girişler mevcut sunucu tarafından kaydedildiği ölçüde burada görünür. Bu ekranın verileri mevcut güvenlik olayı API’sinden gelir.</p></div>
-      <div class="card wide"><h2>Bir sonraki güvenlik katmanı</h2><p class="mut sm">Bu iki özellik canlı hale gelmeden önce kimlik Worker’ına ve veritabanına destek eklenmesi gerekir. Bu nedenle burada sahte etkinleştirme düğmesi bulunmaz.</p>
-        <div class="future-feature-grid"><div><b>Passkey / cihaz anahtarı</b><span class="badge warn">Worker desteği gerekli</span><small>Sunucu challenge üretimi, WebAuthn credential kaydı ve imza doğrulaması eklenecek.</small></div><div><b>Tek kullanımlık kurtarma kodları</b><span class="badge warn">Worker desteği gerekli</span><small>Kodların hash ile saklanması, tek kullanım ve yenileme akışı kurulacak.</small></div></div></div>`);
+      <div class="card wide"><h2>Ek güvenlik özellikleri</h2><p class="mut sm">Durum etiketleri yalnızca gerçekten sunucu tarafında çalışan özellikleri gösterir.</p>
+        <div class="future-feature-grid"><div><b>Passkey / cihaz anahtarı</b><span class="badge warn">Henüz etkin değil</span><small>WebAuthn kayıt, cihaz doğrulama ve imza kontrolü henüz sunucuda uygulanmadı. Etkinmiş gibi gösterilmez.</small></div><div><b>Tek kullanımlık kurtarma kodları</b><span class="badge ok">Etkin</span><small>2FA kurulumu sonunda 10 kod üretilir; veritabanında yalnızca özetleri saklanır ve her kod bir defa kullanılabilir.</small></div></div></div>`);
     bindForm("#tfgo", async (d) => { ctx.tfSetup = await api.twoFaStart(d); vSecurity(); });
-    bindForm("#tfon", async (d) => { await api.twoFaEnable({ code: d.code }); ctx.tfSetup = null; toast("2FA etkinleştirildi."); vSecurity(); });
-    bindForm("#tfoff", async (d) => { await api.twoFaDisable(d); toast("2FA kapatıldı."); vSecurity(); });
+    bindForm("#tfon", async (d) => { const result = await api.twoFaEnable({ code: d.code }); ctx.tfSetup = null; ctx.tfRecoveryCodes = result.recoveryCodes || []; toast("2FA etkinleştirildi. Kurtarma kodlarını güvenli yere kaydet."); vSecurity(); });
+    bindForm("#tfoff", async (d) => { await api.twoFaDisable(d); ctx.tfRecoveryCodes = null; toast("2FA kapatıldı."); vSecurity(); });
+    const rcCopy = $("#recovery-copy"); if (rcCopy) rcCopy.onclick = async () => { try { await navigator.clipboard.writeText(ctx.tfRecoveryCodes.join("\n")); toast("Kurtarma kodları kopyalandı."); } catch (_) { toast("Kopyalama başarısız. Kodları seçip güvenli yere kaydet."); } };
+    const rcHide = $("#recovery-hide"); if (rcHide) rcHide.onclick = () => { ctx.tfRecoveryCodes = null; vSecurity(); };
     if (!C.MOCK) {
       const gb = $("#gbox"); if (gb) api.googleButton(gb, async (cred) => { try { await api.googleLink(cred); toast("Google hesabı bağlandı."); vSecurity(); } catch (e) { toast(e.message); } }).catch((e) => { gb.textContent = e.message; });
       const gu = $("#gun"); if (gu) gu.onclick = async () => { if (!confirm("Google bağlantısı kaldırılsın mı?")) return; try { await api.googleUnlink(); toast("Google bağlantısı kaldırıldı."); vSecurity(); } catch (e) { toast(e.message); } };
@@ -356,15 +363,15 @@
         </section>
 
         <section class="card passport-flow-card" aria-labelledby="passport-cross-title">
-          <div class="passport-flow-top"><span class="passport-step">02</span><span class="badge warn">Worker desteği gerekli</span></div>
+          <div class="passport-flow-top"><span class="passport-step">02</span><span class="badge ok">Etkin · 3 dakika</span></div>
           <h2 id="passport-cross-title">Bilgisayarda veya başka ekranda</h2>
           <p class="mut sm">QR bilgisayarın/diğer ekranın üzerinde gösterilir. Telefonun yalnızca onay cihazı olur.</p>
           <ol class="passport-steps">
             <li><b>Bilgisayarda giriş isteği oluştur</b><small>Bilgisayar kısa ömürlü, tek kullanımlık bir eşleştirme isteği başlatır ve QR'ı kendi ekranında gösterir.</small></li>
-            <li><b>Telefonla QR'ı tara</b><small>FOREVYE ID telefon ekranında isteyen uygulamanın adını, alan adını ve izinlerini açar.</small></li>
+            <li><b>Telefonla QR'ı tara</b><small>Telefon kamerasıyla QR'ı açtığında FOREVYE ID sayfası isteyen uygulamanın adını, alan adını ve izinlerini gösterir.</small></li>
             <li><b>Telefonundan açıkça onay ver</b><small>Onay verilirse yalnızca o bilgisayardaki bekleyen istek tamamlanır; reddedersen istek iptal edilir.</small></li>
           </ol>
-          <div class="passport-callout pending"><b>Bu bağlantı henüz etkin değil.</b><span>Mevcut Worker'da cihaz eşleştirme challenge/QR uçları bulunmadığından burada sahte QR veya çalışıyormuş gibi bir tarama düğmesi gösterilmiyor.</span></div>
+          <div class="passport-callout"><b>QR ile cihaz onayı etkin.</b><span>Bilgisayar eşleştirme QR'ını oluşturur; telefon uygulama adını ve izinleri gösterir. İstek üç dakika içinde onaylanmazsa kendiliğinden geçersiz olur.</span></div>
         </section>
       </div>
 
@@ -376,7 +383,7 @@
           <div><b>Önce neye izin verdiğini gör</b><small>Telefon; uygulama adını, doğrulanmış alan adını ve istenen izinleri onaydan önce gösterir.</small></div>
           <div><b>Elle kod alternatifi</b><small>Kamera kullanılamadığında bilgisayardaki kısa eşleştirme kodu telefona girilebilir; aynı süre ve tek kullanım kuralları geçerlidir.</small></div>
         </div>
-        <p class="hint">Mevcut sistemde aynı cihazdaki uygulama girişi zaten <code>/#/baglan</code> PKCE akışıyla çalışır. Başka ekranla eşleştirme ise ayrı Worker uçları ve D1 tarafında tek kullanımlık istek kaydı eklenmeden açılmamalıdır.</p>
+        <p class="hint">Aynı cihaz akışı PKCE ile devam eder. Başka ekran onayı ise kısa ömürlü challenge, tek kullanımlık izin kaydı ve ayrı cihazda açık onay gerektirir.</p>
       </section>
     </div>`);
   }
@@ -518,27 +525,96 @@
     };
   }
 
-  /* ---------------- Uygulama girişi ("FOREVYE ID ile giriş") ---------------- */
+  /* ---------------- Uygulama girişi + başka cihazla Passport onayı ---------------- */
+  function qrSvg(text) {
+    if (!window.FNXQRCode || !window.FNXQRErrorCorrectLevel) throw new Error("QR oluşturucu yüklenemedi. Sayfayı yenileyip tekrar deneyin.");
+    const qr = new window.FNXQRCode(0, window.FNXQRErrorCorrectLevel.M);
+    qr.addData(text); qr.make();
+    const n = qr.getModuleCount(); let d = "";
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (qr.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`;
+    return `<svg class="fid-device-qr" xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 ${n + 4} ${n + 4}" role="img" aria-label="FOREVYE ID cihaz eşleştirme QR kodu"><rect x="-2" y="-2" width="${n + 4}" height="${n + 4}" fill="#fff"/><path d="${d}" fill="#111"/></svg>`;
+  }
+  async function vDeviceApprove() {
+    stopDevicePoll();
+    const q = new URLSearchParams(location.hash.split("?")[1] || "");
+    const requestId = q.get("requestId") || "", token = q.get("token") || "";
+    if (!requestId || !token) throw new Error("Cihaz eşleştirme bağlantısı eksik veya hatalı.");
+    if (C.MOCK) throw new Error("Cihaz eşleştirme gerçek sunucuda kullanılabilir (MOCK:false).");
+    const u = user = await api.me();
+    const info = await api.deviceInfo({ requestId, token });
+    app(authShell(`<div class="device-approval card wide"><span class="eyebrow">FOREVYE ID · PASSPORT</span><h1>Yeni cihaz giriş isteği</h1><p class="mut">${esc(info.app.name)} uygulaması hesabınla oturum açmak istiyor.</p>
+      <div class="notice info"><b>İstenen izinler</b><div class="row" style="margin-top:.6rem">${info.app.scopes.map((x) => `<span class="badge">${esc(scopeText(x))}</span>`).join("")}</div></div>
+      <p class="sm">Bağlantı alan adı: <b>${esc(info.redirectOrigin)}</b></p><p class="sm">Hesap: <b>${esc(u.username || u.email)}</b></p>
+      <p class="hint">Yalnızca bu isteği kendin başlattıysan onayla. QR kısa süre sonra geçersiz olacak ve onay tek kullanımlıdır.</p>
+      <div class="err" id="device-error"></div><button class="btn pri block" id="device-approve">Bu cihazı onayla</button><button class="btn block" id="device-deny" style="margin-top:.6rem">Reddet</button>
+    </div>`));
+    async function decide(approve) {
+      const a = $("#device-approve"), d = $("#device-deny"); a.disabled = d.disabled = true;
+      try {
+        await api.deviceDecision({ requestId, token, approve });
+        app(authShell(`<div class="card wide"><h1>${approve ? "Cihaz onaylandı" : "İstek reddedildi"}</h1><p class="mut">${approve ? "Bilgisayardaki giriş isteği tamamlanacak. Bu sayfayı kapatabilirsin." : "Bu cihazın giriş isteği reddedildi."}</p><a class="btn block" href="#/passport">Passport'a dön</a></div>`));
+      } catch (e) { $("#device-error").textContent = e.message; a.disabled = d.disabled = false; }
+    }
+    $("#device-approve").onclick = () => decide(true);
+    $("#device-deny").onclick = () => decide(false);
+  }
   async function vAuthorize() {
+    stopDevicePoll();
     const q = new URLSearchParams(location.hash.split("?")[1] || "");
     const b = { app: q.get("app"), redirect: q.get("redirect"), state: q.get("state"), challenge: q.get("challenge") };
     if (C.MOCK) throw new Error("Uygulama girişi demo modunda yok (MOCK:false gerekir).");
-    if (!api.hasSession()) { sessionStorage.setItem("fid.pending", location.hash); return go("/giris"); }
-    let info;
-    try { info = await api.authorizeInfo({ app: b.app, redirect: b.redirect }); }
-    catch (e) { if (e.code === "UNAUTHORIZED") sessionStorage.setItem("fid.pending", location.hash); throw e; }
-    // Daha önce izin verilmiş uygulamalarda oturum açıksa tekrar onay ekranı gösterme.
-    if (info.connected) {
-      const granted = await api.authorize(b);
-      location.replace(granted.redirect);
-      return;
+    if (!b.app || !b.redirect || !b.state || !b.challenge) throw new Error("Uygulama giriş isteği eksik. Uygulamadan yeniden giriş başlat.");
+    let info = null;
+    if (api.hasSession()) {
+      try { info = await api.authorizeInfo({ app: b.app, redirect: b.redirect }); }
+      catch (e) { if (e.code === "UNAUTHORIZED") sessionStorage.setItem("fid.pending", location.hash); else throw e; }
     }
-    app(authShell(`<h1>${esc(info.app.name)} erişim istiyor</h1><p class="mut"><b>${esc(info.email)}</b> hesabınla giriş yapılacak. Parolan uygulamaya verilmez.</p>
-      <div class="row" style="margin:.6rem 0">${info.app.scopes.map((s) => `<span class="badge">${esc(scopeText(s))}</span>`).join("")}</div>
-      <div class="err"></div><button class="btn pri block" id="ok">İzin ver ve devam et</button><button class="btn block" id="no" style="margin-top:.6rem">Vazgeç</button>
-      <p class="hint">Bu izni “Bağlı uygulamalar” sayfasından istediğin zaman kaldırabilirsin.</p>`));
-    $("#ok").onclick = async () => { $("#ok").disabled = true; try { const r = await api.authorize(b); location.href = r.redirect; } catch (e) { $(".err").textContent = e.message; $("#ok").disabled = false; } };
-    $("#no").onclick = () => go("/profil");
+    const consent = info ? `<div class="notice info"><b>${esc(info.app.name)} erişim istiyor</b><p class="sm">${esc(info.email)} hesabınla giriş yapılacak. Parolan uygulamaya verilmez.</p><div class="row">${info.app.scopes.map((x) => `<span class="badge">${esc(scopeText(x))}</span>`).join("")}</div></div>
+      <button class="btn pri block" id="ok">İzin ver ve devam et</button>` : `<div class="notice info"><b>Bu ekranda oturum açılmamış.</b><p class="sm">Aynı cihazda giriş yapabilir veya telefonundaki FOREVYE ID ile QR kodu tarayıp onaylayabilirsin.</p></div>
+      <a class="btn block" href="#/giris" id="same-device-login">Bu cihazda giriş yap</a>`;
+    app(authShell(`<div class="card wide"><span class="eyebrow">FOREVYE ID · GÜVENLİ GİRİŞ</span><h1>Uygulama bağlantısı</h1>${consent}
+      <div class="divider" style="margin:1rem 0"></div><h2>Telefonla QR kullan</h2><p class="mut sm">QR kodunu yalnızca telefonundaki FOREVYE ID uygulamasıyla okut. Telefonunda uygulama ve istenen izinler görünür; onayı telefondan vermen gerekir.</p>
+      <button class="btn block" id="make-device-qr">QR kodu oluştur</button><div id="device-qr-area" class="device-qr-area" aria-live="polite"></div>
+      <div class="err" id="authorize-error"></div><button class="btn block" id="cancel-device" hidden>QR isteğini iptal et</button>
+      <p class="hint">QR üç dakika geçerlidir. İstek onaylanınca bilgisayar otomatik olarak uygulamaya döner.</p></div>`));
+    if (info && info.connected) {
+      const granted = await api.authorize(b); location.replace(granted.redirect); return;
+    }
+    const okButton = $("#ok");
+    if (okButton) okButton.onclick = async () => { okButton.disabled = true; try { const r = await api.authorize(b); location.replace(r.redirect); } catch (e) { $("#authorize-error").textContent = e.message; okButton.disabled = false; } };
+    const loginLink = $("#same-device-login");
+    if (loginLink) loginLink.onclick = () => sessionStorage.setItem("fid.pending", location.hash);
+    let current = null;
+    const cancel = $("#cancel-device");
+    cancel.onclick = async () => {
+      if (!current) return;
+      stopDevicePoll();
+      try { await api.deviceCancel({ requestId: current.requestId, pollToken: current.pollToken }); } catch (_) {}
+      sessionStorage.removeItem("fid.device.poll." + current.requestId);
+      current = null; $("#device-qr-area").innerHTML = '<p class="hint">QR isteği iptal edildi.</p>'; cancel.hidden = true;
+    };
+    $("#make-device-qr").onclick = async (ev) => {
+      const btn = ev.currentTarget; btn.disabled = true; stopDevicePoll();
+      try {
+        const result = await api.deviceStart(b); current = result;
+        const approvalUrl = location.origin + location.pathname + "#/passport-onay?requestId=" + encodeURIComponent(result.requestId) + "&token=" + encodeURIComponent(result.approvalToken);
+        $("#device-qr-area").innerHTML = qrSvg(approvalUrl) + `<p class="sm">Telefonla tara · <b>03:00</b> geçerlilik</p><p class="hint">İstek kimliği: ${esc(result.requestId.slice(0, 8))}…</p>`;
+        cancel.hidden = false;
+        let finished = false;
+        const poll = async () => {
+          if (finished || !current) return;
+          try {
+            const status = await api.devicePoll({ requestId: result.requestId, pollToken: result.pollToken });
+            if (status.status === "approved" && status.redirect) { finished = true; stopDevicePoll(); sessionStorage.removeItem("fid.device.poll." + result.requestId); location.replace(status.redirect); }
+            else if (["denied", "expired", "canceled"].includes(status.status)) { finished = true; stopDevicePoll(); $("#device-qr-area").innerHTML = `<p class="err">${status.status === "denied" ? "Telefon üzerinden istek reddedildi." : "QR isteğinin süresi doldu veya iptal edildi."}</p>`; cancel.hidden = true; }
+          } catch (e) { $("#authorize-error").textContent = e.message; }
+        };
+        await poll();
+        devicePollTimer = setInterval(poll, 1800);
+        setTimeout(() => { if (!finished) { stopDevicePoll(); if (current && current.requestId === result.requestId) { finished = true; $("#device-qr-area").innerHTML = '<p class="err">QR isteğinin süresi doldu. Yeni bir istek oluştur.</p>'; cancel.hidden = true; } } }, 181000);
+      } catch (e) { $("#authorize-error").textContent = e.message; }
+      finally { btn.disabled = false; }
+    };
   }
 
   /* ---------------- Hesap silme ---------------- */
@@ -583,14 +659,14 @@
   }
 
   /* ---------------- Yönlendirici ---------------- */
-  const routes = { "/giris": vLogin, "/kayit": vRegister, "/dogrula": vVerify, "/sifremi-unuttum": vForgot, "/sifirla": vReset, "/profil": vProfile, "/guvenlik": vSecurity, "/uygulamalar": vApps, "/passport": vPassport, "/gizlilik": vPrivacy, "/hesap-sil": vDelete, "/baglan": vAuthorize };
-  const guarded = new Set(["/profil", "/guvenlik", "/uygulamalar", "/passport", "/gizlilik", "/hesap-sil"]);
+  const routes = { "/giris": vLogin, "/kayit": vRegister, "/dogrula": vVerify, "/sifremi-unuttum": vForgot, "/sifirla": vReset, "/profil": vProfile, "/guvenlik": vSecurity, "/uygulamalar": vApps, "/passport": vPassport, "/gizlilik": vPrivacy, "/hesap-sil": vDelete, "/baglan": vAuthorize, "/passport-onay": vDeviceApprove };
+  const guarded = new Set(["/profil", "/guvenlik", "/uygulamalar", "/passport", "/passport-onay", "/gizlilik", "/hesap-sil"]);
   async function route() {
     const p = (location.hash || "#/giris").slice(1).split("?")[0];
     const fn = routes[p];
     if (!fn) return go("/giris");
     try {
-      if (guarded.has(p)) { if (!api.hasSession()) return go("/giris"); }
+      if (guarded.has(p)) { if (!api.hasSession()) { if (p === "/passport-onay") sessionStorage.setItem("fid.pending", location.hash); return go("/giris"); } }
       else if (p === "/giris" && !ctx.tf && api.hasSession()) { try { await api.me(); return afterLogin(); } catch (e) {} }
       await fn();
     } catch (e) {

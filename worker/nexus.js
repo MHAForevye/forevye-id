@@ -264,6 +264,12 @@ export function makeNexus(c) {
     } else if (operation === 'purchases') {
       allowed.page = Number.isInteger(b.page) ? b.page : 0;
       allowed.size = Number.isInteger(b.size) ? b.size : 5;
+    } else if (operation === 'auto-renew') {
+      allowed.pid = typeof b.pid === 'string' ? b.pid : '';
+      allowed.enabled = b.enabled === true;
+      allowed.payment_method = typeof b.payment_method === 'string' ? b.payment_method : '';
+      allowed.card_id = typeof b.card_id === 'string' ? b.card_id : '';
+      allowed.reserve_add = Number.isInteger(b.reserve_add) ? b.reserve_add : 0;
     } else if (operation === 'share/create') {
       allowed.purchase_id = typeof b.purchase_id === 'string' ? b.purchase_id : '';
       allowed.request_key = typeof b.request_key === 'string' ? b.request_key : '';
@@ -420,6 +426,8 @@ export function makeNexus(c) {
       if (path === '/api/npass/id/pass/catalog') return idPassApi(env, a, b, 'catalog');
       if (path === '/api/npass/id/pass/purchases') return idPassApi(env, a, b, 'purchases');
       if (path === '/api/npass/id/pass/purchase') return idPassApi(env, a, b, 'purchase');
+      if (path === '/api/npass/id/pass/payment-sources') return idPassApi(env, a, b, 'payment-sources');
+      if (path === '/api/npass/id/pass/auto-renew') return idPassApi(env, a, b, 'auto-renew');
       if (path === '/api/npass/id/pass/share/create') return idPassApi(env, a, b, 'share/create');
       if (path === '/api/npass/id/pass/share/redeem') return idPassApi(env, a, b, 'share/redeem');
       if (path === '/api/npass/id/pass/share/revoke') return idPassApi(env, a, b, 'share/revoke');

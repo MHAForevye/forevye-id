@@ -14,7 +14,7 @@ test('güvenlik merkezi mevcut profil, oturum ve olay sözleşmesini kullanır',
   assert.match(app, /api\.sessions\(\)/);
   assert.match(app, /api\.events\(\)/);
   assert.match(app, /Passkey \/ cihaz anahtarı/);
-  assert.match(app, /Worker desteği gerekli/);
+  assert.match(app, /Passkey \/ cihaz anahtarı/);
 });
 
 test('gizlilik merkezi yalnızca mevcut ID API verilerini dışa aktarır ve tokenları dahil etmez', () => {
@@ -41,22 +41,33 @@ test('eski pano widget yüklenmez; lamba yalnızca masaüstü uygulama başlık 
   assert.match(css, /\.apps-lamp-slot\{display:none\}/);
 });
 
-test('Passport aynı cihaz akışında QR gerektirmez ve mevcut PKCE yetkilendirmesine dayanır', () => {
+test('Passport aynı cihaz akışında mevcut PKCE yetkilendirmesini korur', () => {
   assert.match(app, /async function vPassport\(\)/);
   assert.match(app, /Bu telefonda veya aynı cihazda/);
-  assert.match(app, /QR yok, kamera yok/);
-  assert.match(app, /#\/baglan/);
   assert.match(app, /Mevcut PKCE yetkilendirme akışı/);
   assert.match(app, /"\/passport": vPassport/);
   assert.match(app, /"\/passport"/);
 });
 
-test('Passport çapraz cihaz QR akışında QR bilgisayar ekranında gösterilir ve henüz sahte tarama sunulmaz', () => {
-  assert.match(app, /Bilgisayarda veya başka ekranda/);
-  assert.match(app, /QR bilgisayarın\/diğer ekranın üzerinde gösterilir/);
-  assert.match(app, /Worker desteği gerekli/);
-  assert.match(app, /sahte QR veya çalışıyormuş gibi bir tarama düğmesi gösterilmiyor/);
+test('Passport çapraz cihaz QR akışı gerçek Worker çağrısı, QR oluşturucu ve açık onay kullanır', () => {
+  assert.match(app, /async function vAuthorize\(\)/);
+  assert.match(app, /api\.deviceStart/);
+  assert.match(app, /api\.devicePoll/);
+  assert.match(app, /api\.deviceDecision/);
+  assert.match(app, /qrSvg\(/);
+  assert.match(index, /qr-code\.js/);
+  assert.match(app, /passport-onay/);
+  assert.match(app, /Etkin · 3 dakika/);
+  assert.doesNotMatch(app, /sahte QR veya çalışıyormuş gibi bir tarama düğmesi gösterilmiyor/);
   assert.doesNotMatch(app, /getUserMedia\(|new BarcodeDetector\(/);
+});
+
+test('güvenlik ekranı tek kullanımlık kurtarma kodlarını gösterir ve Passkey etkinmiş gibi davranmaz', () => {
+  assert.match(app, /Kurtarma kodları/);
+  assert.match(app, /api\.twoFaEnable/);
+  assert.match(app, /recoveryCode/);
+  assert.match(app, /WebAuthn kayıt, cihaz doğrulama ve imza kontrolü henüz sunucuda uygulanmadı/);
+  assert.match(app, /Henüz etkin değil/);
 });
 
 test('Passport güvenlik sözleşmesi kısa ömür, tek kullanım, açık onay ve manuel kod alternatifini kapsar', () => {

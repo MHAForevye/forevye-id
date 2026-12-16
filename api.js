@@ -527,6 +527,11 @@
     /* "FOREVYE ID ile giriş": uygulama izni (kod + PKCE). Kodu uygulama sunucuda/istemcide token/exchange ile değiştirir. */
     authorizeInfo: (b) => http("/identity/authorize/info", { method: "POST", body: b }),
     authorize: (b) => http("/identity/authorize", { method: "POST", body: b }),
+    deviceStart: (b) => http("/identity/device/start", { method: "POST", body: b, auth: false }),
+    deviceInfo: (b) => http("/identity/device/info", { method: "POST", body: b, auth: false }),
+    deviceDecision: (b) => http("/identity/device/decision", { method: "POST", body: b }),
+    devicePoll: (b) => http("/identity/device/poll", { method: "POST", body: b, auth: false }),
+    deviceCancel: (b) => http("/identity/device/cancel", { method: "POST", body: b, auth: false }),
     googleUnlink: () => http("/identity/oauth/google", { method: "DELETE" }),
     deleteAccount: (b) => http("/identity/account", { method: "DELETE", body: b }),
     hasSession: () => !!tokens().accessToken

@@ -13,7 +13,7 @@ FOREVYE ekosistemindeki uygulamalar için ortak kimlik hesabı arayüzüdür. Bu
 - Merkezi kullanıcı adı ve profil fotoğrafı
 - Uygulama/izin merkezi: uygulama bağlantıları, izin kapsamları, gerçek kapak/ikon kullanımı, görünen ad ve erişimi kaldırma
 - Gizlilik merkezi: mevcut ID API verilerinin tarayıcıda JSON olarak dışa aktarılması ve bağlı uygulamaların özeti
-- FOREVYE ID Passport: aynı cihazda QR olmadan mevcut PKCE yönlendirmesi; başka ekranda QR gösterilip telefonla onaylanacak eşleştirmenin açıklamalı akışı
+- FOREVYE ID Passport: aynı cihazda mevcut PKCE yönlendirmesi; başka ekranda 3 dakika geçerli QR, telefonda açık onay/ret ve tek kullanımlık PKCE kodu
 - `sanal-banka` için PKCE tabanlı uygulama yetkilendirme ekranı (`/#/baglan`)
 - Uygulamalar başlığında masaüstüne uyarlanmış masa lambası detayı; mobilde alanı daraltmaması için gizlenir
 
@@ -48,4 +48,18 @@ Bu repo statik ön yüzü, istemci API katmanını ve CORS entegrasyon notların
 
 Güvenlik merkezi ve gizlilik veri dışa aktarımı mevcut `/identity/profile`, `/identity/sessions`, `/identity/security-events` ve `/identity/apps` uçlarını kullanır. Veri dışa aktarımı yalnızca bu uçlardan arayüze dönen bilgileri içerir; uygulamaların kendi iç verilerini veya erişim jetonlarını içermez.
 
-Passport'un aynı cihaz akışı mevcut `/#/baglan` PKCE yetkilendirmesini kullanır; QR gösterip tarama gerektirmez. Farklı ekran eşleştirmesinde QR bilgisayar/diğer ekranda gösterilir ve telefonla taranır. Bu ikinci akış için Worker tarafında tek kullanımlık, kısa ömürlü challenge/onay uçları ve D1 durum kaydı gerekir. Bu kaynak ZIP'te ilgili Worker rotaları ve migration'lar bulunmadığından farklı ekran QR akışı arayüzde açıklanır ancak etkinleştirilmez. QR güvenlik sözleşmesi `SONRAKI_ASAMA_GEREKSINIMLERI.md` içindedir.
+Passport'un aynı cihaz akışı mevcut `/#/baglan` PKCE yetkilendirmesini kullanır. Farklı ekran akışı Worker'daki `/identity/device/*` uçlarıyla çalışır: QR üç dakika geçerlidir, telefon ekranında uygulama/alan adı/izinler gösterilir, kullanıcı açıkça onaylar veya reddeder ve PKCE kodu tek kullanımlıdır. Worker kayıtları D1'de tutulur; ham onay/poll tokenları yerine SHA-256 özetleri saklanır.
+
+
+## Passport ile başka cihazda giriş (QR)
+
+Bu sürümde Passport QR akışı etkinleştirildi. FOREVYE ID statik sitesi `qr-code.js` dosyasındaki yerel QR üreticisini kullanır; QR içinde yalnızca 3 dakika geçerli tek kullanımlık eşleştirme isteği bulunur. Telefon, uygulama/alan adı/izin özetini gösterdikten ve kullanıcı açıkça onay verdikten sonra bilgisayardaki PKCE akışı tamamlanır.
+
+**Sunucu tarafı:** Passport uçları FOREVYE ID statik deposunda değil, Mikro-Klima Worker deposundaki `worker/identity.js` içindedir. Bu nedenle hem FOREVYE ID Pages hem de Mikro-Klima Worker dağıtılmalıdır. `schema.sql` içinde `id_device_auth` tablosu da bulunur; Worker eksik tabloları otomatik oluşturur. QR oturumu için kullanıcı parolası veya kalıcı erişim jetonu üretilmez.
+
+
+## Güvenlik güncellemesi: tek kullanımlık kurtarma kodları
+
+2FA etkinleştirme doğrulaması tamamlandığında 10 adet kurtarma kodu bir kez gösterilir. Kodlar 20 hex karakterlik gruplar şeklindedir; D1'e yalnızca kullanıcıya bağlı SHA-256 özetleri kaydedilir. Giriş ekranında “Tek kullanımlık kurtarma kodu kullan” seçilerek bir kodla 2FA adımı tamamlanabilir. Kod tüketimi atomik `DELETE` ile yapılır; aynı kod ikinci defa kullanılamaz. 2FA kapatılırsa kullanılmamış kodlar da silinir. Kodlar etkinleştirme sonrasında tekrar API'den okunamaz; güvenli yerde saklanmalıdır.
+
+Passkey/WebAuthn bu sürümde etkin değildir. UI, sunucu tarafında doğrulama ve credential kayıt uçları bulunmadığı için bu özelliği açıkça planlanmış olarak gösterir; sahte etkinleştirme akışı yoktur.
